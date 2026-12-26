@@ -31,7 +31,7 @@ android {
 }
 
 dependencies {
-    implementation("org.mozilla.geckoview:geckoview:162.0.20261218144139")
+    implementation("org.mozilla.geckoview:geckoview:140.0.20250707120347")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.compose.ui:ui")
