@@ -1,22 +1,28 @@
-# SocialDesk Android
+# SocialDesk Browser
 
-Starter Android app built with Kotlin and Jetpack Compose.
+Android browser built with Kotlin, Jetpack Compose and Mozilla GeckoView.
 
 ## Included
-- Dashboard with profile creation, selection and deletion.
-- Profile names persisted locally with SharedPreferences.
-- One in-app WebView panel at a time.
-- GitHub Actions workflow to build a debug APK.
+- GeckoView embedded in the app.
+- One visible browser panel at a time.
+- Profile creation, renaming, selection and deletion.
+- A distinct GeckoSession context ID per profile.
+- Persistent context storage between normal app restarts.
+- Per-profile context data clearing.
+- GeckoView tracking protection enabled.
+- GitHub Actions debug APK build.
 
-## Important limitation
-This starter does not isolate WebView cookies, local storage or sessions between profiles. Android WebView uses shared app-level storage here. Do not use it as a multi-account isolated browser until proper per-profile storage isolation has been designed and tested.
+## Storage isolation
+GeckoView's GeckoSessionSettings.Builder.contextId partitions cookie jars and web storage such as LocalStorage between sessions using different context IDs. Context data is cleared with GeckoRuntime.storageController.clearDataForSessionContext(id).
 
-Social-network activity is manual; this app does not automate follows, likes, messaging, or attempts to bypass platform restrictions.
+This does not claim every internal cache, history database, download, or browser subsystem is independently partitioned. Those require additional device-level verification.
+
+## Not included
+- Browser fingerprint spoofing or identity rotation to bypass platform restrictions.
+- Automated social actions.
+- Per-profile proxy routing; GeckoView runtime networking must be separately validated before promising proxy isolation.
 
 ## Build
-Open the Actions tab in GitHub and run Build SocialDesk APK (or push a commit to the default branch). When the workflow succeeds, download the artifact named SocialDesk-debug-apk. It contains app-debug.apk.
+GitHub Actions runs :app:assembleDebug and uploads the SocialDesk-debug-apk artifact.
 
-## Local build requirements
-- JDK 17
-- Android SDK Platform 35
-- Gradle 8.9
+Requirements: JDK 17, Android SDK Platform 35, Gradle 8.9.
