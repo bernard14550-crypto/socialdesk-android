@@ -22,9 +22,23 @@ private data class SocialProfile(val id: String, val name: String)
 
 private object GeckoRuntimeHolder {
     @Volatile private var instance: GeckoRuntime? = null
+
     fun get(context: android.content.Context): GeckoRuntime =
         instance ?: synchronized(this) {
-            instance ?: GeckoRuntime.create(context.applicationContext).also { instance = it }
+            instance ?: run {
+                // GeckoRuntime settings are process-wide in GeckoView. Enable the
+                // engine's supported fingerprinting defenses before creating it.
+                val runtimeSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
+                    .build()
+                    .apply {
+                        setFingerprintingProtection(true)
+                        setFingerprintingProtectionPrivateBrowsing(true)
+                        setFdlibmMathEnabled(true)
+                    }
+
+                GeckoRuntime.create(context.applicationContext, runtimeSettings)
+                    .also { instance = it }
+            }
         }
 }
 
@@ -242,7 +256,7 @@ private fun SocialDeskBrowserApp() {
                     }
                     item {
                         Text(
-                            "Protection anti-pistage GeckoView activée. L'identifiant du profil est local, pas une empreinte matérielle falsifiée. contextId partitionne notamment les cookies et LocalStorage ; les autres catégories de stockage doivent être validées sur appareil.",
+                            "Protection anti-empreinte GeckoView activée pour tous les profils (Canvas/API ciblées et normalisation de certaines opérations JavaScript par le moteur). Chaque profil possède un contextId distinct pour isoler ses données de site. GeckoView 140 ne fournit pas d'API publique pour attribuer une empreinte matérielle arbitraire et différente à chaque session : les caractéristiques communes de l'appareil et du moteur peuvent donc rester visibles.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )
