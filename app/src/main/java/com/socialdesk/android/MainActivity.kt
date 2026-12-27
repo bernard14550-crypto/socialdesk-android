@@ -92,7 +92,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class DeskScreen { DASHBOARD, BROWSER }
+private enum class DeskScreen { DASHBOARD, BROWSER, ANALYTICS_SCRIPTS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -148,9 +148,19 @@ private fun SocialDeskApp(
                         }
                     },
                     navigationIcon = {
-                        if (screen == DeskScreen.BROWSER) {
+                        if (screen != DeskScreen.DASHBOARD) {
                             TextButton(onClick = { screen = DeskScreen.DASHBOARD }) {
-                                Text("‹ Profils")
+                                Text("‹ Tableau")
+                            }
+                        }
+                    },
+                    actions = {
+                        if (screen != DeskScreen.BROWSER) {
+                            TextButton(onClick = {
+                                screen = if (screen == DeskScreen.ANALYTICS_SCRIPTS) DeskScreen.DASHBOARD
+                                    else DeskScreen.ANALYTICS_SCRIPTS
+                            }) {
+                                Text(if (screen == DeskScreen.ANALYTICS_SCRIPTS) "Tableau" else "Analyses + Scripts")
                             }
                         }
                     }
@@ -255,6 +265,13 @@ private fun SocialDeskApp(
                     },
                     onClear = { clearTarget = it }
                 )
+
+                DeskScreen.ANALYTICS_SCRIPTS -> {
+                    AdvancedToolsScreen(
+                        modifier = Modifier.padding(padding),
+                        tasks = tasks
+                    )
+                }
 
                 DeskScreen.BROWSER -> {
                     if (selectedProfile != null) {
