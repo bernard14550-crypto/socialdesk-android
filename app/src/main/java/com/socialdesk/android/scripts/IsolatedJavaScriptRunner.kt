@@ -60,9 +60,9 @@ class IsolatedJavaScriptRunner {
                     override fun makeContext(): Context = super.makeContext().apply {
                         optimizationLevel = -1
                         instructionObserverThreshold = 10_000
-                        classShutter = object : ClassShutter {
+                        setClassShutter(object : ClassShutter {
                             override fun visibleToScripts(fullClassName: String): Boolean = false
-                        }
+                        })
                     }
 
                     override fun observeInstructionCount(cx: Context, instructionCount: Int) {
