@@ -2,9 +2,9 @@ name: Build SocialDesk APK
 
 on:
   push:
-    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard" ]
+    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard", "feature/prsocial-task-verification-flow" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard" ]
   workflow_dispatch:
 
 permissions:
