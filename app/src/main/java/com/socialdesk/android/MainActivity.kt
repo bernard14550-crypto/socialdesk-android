@@ -202,7 +202,11 @@ private fun SocialDeskApp(
                                 SocialDeskService.openTask(context, profileId, taskId)
                                 selectedId = profileId
                                 screen = DeskScreen.BROWSER
+                                profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
                             } else if (profileId != null && status == TaskStatus.COMPLETED) {
+                                selectedId = profileId
+                                screen = DeskScreen.BROWSER
+                                profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
                                 SocialDeskService.advanceToNextTask(context, profileId)
                             }
                             if (status == TaskStatus.AWAITING_VERIFICATION) {
@@ -503,8 +507,26 @@ private fun TaskInboxCard(
                                 Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
                             }
                             Text(task.title, fontSize = 12.sp, maxLines = 3)
+                            if (task.targetLabel != null) {
+                                Text(task.targetLabel, color = Color(0xFFB8AEFF), fontSize = 10.sp)
+                            }
+                            if (task.rewardUsd > 0.0) {
+                                Text(
+                                    "Récompense : $" + String.format(java.util.Locale.US, "%.4f", task.rewardUsd),
+                                    color = Color(0xFF5FE0B0), fontSize = 10.sp
+                                )
+                            }
                             Text(
-                                task.status.name.replace("_", " "),
+                                when (task.status) {
+                                    TaskStatus.QUEUED -> "Dans la file"
+                                    TaskStatus.ASSIGNED -> "Attribuée"
+                                    TaskStatus.REVIEW_REQUIRED -> "Prête à commencer"
+                                    TaskStatus.IN_PROGRESS -> "En cours · action utilisateur"
+                                    TaskStatus.AWAITING_VERIFICATION -> "En vérification PR.SOCIAL"
+                                    TaskStatus.COMPLETED -> "Validée"
+                                    TaskStatus.SKIPPED -> "Ignorée"
+                                    TaskStatus.FAILED -> "Échec"
+                                },
                                 color = when (task.status) {
                                     TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
                                     TaskStatus.FAILED -> Color(0xFFFF8585)
