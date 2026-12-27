@@ -18,6 +18,7 @@ enum class TaskStatus {
     ASSIGNED,
     REVIEW_REQUIRED,
     IN_PROGRESS,
+    AWAITING_VERIFICATION,
     COMPLETED,
     SKIPPED,
     FAILED
