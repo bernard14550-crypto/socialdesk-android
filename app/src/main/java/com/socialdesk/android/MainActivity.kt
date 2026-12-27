@@ -126,8 +126,8 @@ private fun SocialDeskBrowserApp() {
                     title = {
                         Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                             Text(
-                                if (browserVisible && selected != null) "SOCIALDESK · " + selected.name.uppercase()
-                                else "SOCIALDESK",
+                                if (browserVisible && selected != null) "BOT BY SYLVAIN · " + selected.name.uppercase()
+                                else "BOT BY SYLVAIN",
                                 fontWeight = FontWeight.ExtraBold,
                                 style = MaterialTheme.typography.titleMedium
                             )
@@ -230,7 +230,7 @@ private fun SocialDeskBrowserApp() {
                         ) {
                             Column(Modifier.fillMaxWidth().padding(20.dp),
                                 verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text("SOCIALDESK BROWSER", color = Color(0xFFFFB14A),
+                                Text("BOT BY SYLVAIN", color = Color(0xFFFFB14A),
                                     style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
                                 Text("Gestion des profils", style = MaterialTheme.typography.headlineSmall,
                                     fontWeight = FontWeight.Bold, color = Color(0xFFFFF5EF))
