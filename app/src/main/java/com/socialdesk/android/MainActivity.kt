@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.ActivityManager
 import android.net.TrafficStats
 import android.os.Process
+import android.os.Debug
 import android.os.SystemClock
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.RepeatMode
