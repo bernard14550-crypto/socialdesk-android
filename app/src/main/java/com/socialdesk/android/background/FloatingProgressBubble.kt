@@ -158,7 +158,7 @@ class FloatingProgressBubble(
         val view = root ?: return false
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                view.setTag(R.idTag, floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat()))
+                view.setTag(ViewTags.START, floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat()))
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -169,7 +169,7 @@ class FloatingProgressBubble(
                     params.x = (start[2] - dx).toInt()
                     params.y = (start[3] + dy).toInt()
                     runCatching { windowManager.updateViewLayout(view, params) }
-                    view.setTag(R.idMovedTag, true)
+                    view.setTag(ViewTags.MOVED, true)
                 }
                 return true
             }
@@ -190,8 +190,6 @@ class FloatingProgressBubble(
         val panel = root ?: return
         val params = layoutParams ?: return
         val badge = badgeView ?: return
-        val density = context.resources.displayMetrics.density
-        expanded = expanded
         val size = if (expanded) dp(248) else dp(58)
         params.width = size
         params.height = if (expanded) WindowManager.LayoutParams.WRAP_CONTENT else dp(58)
@@ -233,6 +231,4 @@ class FloatingProgressBubble(
         const val MOVED = 0x7f0b0a02
     }
 
-    private val R.idTag get() = ViewTags.START
-    private val R.idMovedTag get() = ViewTags.MOVED
 }
