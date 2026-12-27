@@ -41,6 +41,7 @@ data class ProfileUiModel(
 
 @Composable
 fun DashboardScreen(
+    modifier: Modifier = Modifier,
     profiles: List<ProfileUiModel>,
     newProfileName: String,
     onNewProfileNameChange: (String) -> Unit,
@@ -59,7 +60,7 @@ fun DashboardScreen(
     statusMessage: String
 ) {
     LazyColumn(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .padding(horizontal = 18.dp),
@@ -96,10 +97,10 @@ fun DashboardScreen(
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text("Assistant", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                    Text("Assistant · aperçu", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
                     Text(
-                        if (assistantRunning) "L’assistant est démarré. Les actions web restent contrôlées et visibles."
-                        else "L’assistant est arrêté. Tes profils restent disponibles.",
+                        if (assistantRunning) "Mode aperçu activé. Le service en arrière-plan sera ajouté dans la prochaine étape."
+                        else "Le tableau de bord est prêt. Le pilotage en arrière-plan n’est pas encore activé.",
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
                     Button(
@@ -112,7 +113,7 @@ fun DashboardScreen(
                             else MaterialTheme.colorScheme.onPrimary
                         )
                     ) {
-                        Text(if (assistantRunning) "Mettre en pause" else "Démarrer l’assistant")
+                        Text(if (assistantRunning) "Désactiver l’aperçu" else "Activer l’aperçu")
                     }
                     Text(statusMessage, color = MaterialTheme.colorScheme.onSurfaceVariant,
                         style = MaterialTheme.typography.bodySmall)
