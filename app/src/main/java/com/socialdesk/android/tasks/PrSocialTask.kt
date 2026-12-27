@@ -1,0 +1,24 @@
+package com.socialdesk.android.tasks
+
+data class PrSocialTask(
+    val id: String,
+    val title: String,
+    val kind: String,
+    val targetUrl: String?,
+    val assignedProfileId: String?,
+    val status: TaskStatus,
+    val requiresProof: Boolean,
+    val createdAt: Long,
+    val updatedAt: Long,
+    val note: String = ""
+)
+
+enum class TaskStatus {
+    QUEUED,
+    ASSIGNED,
+    REVIEW_REQUIRED,
+    IN_PROGRESS,
+    COMPLETED,
+    SKIPPED,
+    FAILED
+}
