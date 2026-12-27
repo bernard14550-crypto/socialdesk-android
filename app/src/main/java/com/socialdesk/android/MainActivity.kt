@@ -17,6 +17,9 @@ import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
 import java.util.UUID
+import com.socialdesk.android.ui.DashboardScreen
+import com.socialdesk.android.ui.ProfileUiModel
+import com.socialdesk.android.ui.SocialDeskTheme
 
 private data class SocialProfile(val id: String, val name: String)
 
@@ -78,6 +81,10 @@ private fun SocialDeskBrowserApp() {
     var newName by remember { mutableStateOf("") }
     var address by remember { mutableStateOf("https://www.mozilla.org/") }
     var status by remember { mutableStateOf("Prêt") }
+    var assistantRunning by remember { mutableStateOf(false) }
+    var bubbleEnabled by remember { mutableStateOf(prefs.getBoolean("bubble_enabled", false)) }
+    var nightModeEnabled by remember { mutableStateOf(prefs.getBoolean("night_mode_enabled", false)) }
+    var batteryOptimizationEnabled by remember { mutableStateOf(prefs.getBoolean("battery_optimization_enabled", false)) }
     var renameTarget by remember { mutableStateOf<SocialProfile?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var sessionGeneration by remember { mutableIntStateOf(0) }
@@ -95,7 +102,7 @@ private fun SocialDeskBrowserApp() {
 
     val selected = profiles.firstOrNull { it.id == selectedId }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
+    SocialDeskTheme {
         Scaffold(
             topBar = {
                 TopAppBar(
@@ -176,93 +183,72 @@ private fun SocialDeskBrowserApp() {
                     }
                 }
             } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Text("Gestion des profils", style = MaterialTheme.typography.headlineSmall)
-                        Text("Un seul panneau GeckoView visible à la fois. Les profils utilisent des contextes de stockage distincts.")
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = newName,
-                            onValueChange = { newName = it },
-                            label = { Text("Nom du nouveau profil") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        Button(onClick = {
-                            val name = newName.trim()
-                            if (name.isNotEmpty() && profiles.none { it.name.equals(name, true) }) {
-                                val profile = SocialProfile("sd_" + UUID.randomUUID().toString(), name)
-                                prefs.edit().putString("profile_name_" + profile.id, profile.name).apply()
-                                saveProfiles(profiles + profile)
-                                selectedId = profile.id
-                                newName = ""
-                                status = "Profil créé."
-                            } else status = "Choisis un nom non vide et différent."
-                        }) { Text("Ajouter un profil") }
-                    }
-                    item { Text(status, style = MaterialTheme.typography.bodySmall) }
-                    items(profiles, key = { it.id }) { profile ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                                    if (profile.id == selectedId) Text("Sélectionné", color = MaterialTheme.colorScheme.primary)
-                                }
-                                Text("ID local : " + profile.id.take(15) + "…", style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Button(onClick = {
-                                        selectedId = profile.id
-                                        address = "https://www.mozilla.org/"
-                                        browserVisible = true
-                                    }) { Text("Ouvrir") }
-                                    OutlinedButton(onClick = {
-                                        renameTarget = profile
-                                        renameValue = profile.name
-                                    }) { Text("Renommer") }
-                                    TextButton(onClick = {
-                                        if (selectedId == profile.id) {
-                                            activeView?.releaseSession()
-                                            activeSession?.close()
-                                            activeView = null
-                                            activeSession = null
-                                            browserVisible = false
-                                        }
-                                        runtime.storageController.clearDataForSessionContext(profile.id)
-                                        prefs.edit().remove("profile_name_" + profile.id).apply()
-                                        saveProfiles(profiles.filterNot { it.id == profile.id })
-                                        status = "Profil et données de contexte supprimés."
-                                    }) { Text("Supprimer") }
-                                }
-                                OutlinedButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {
-                                        if (selectedId == profile.id) {
-                                            activeView?.releaseSession()
-                                            activeSession?.close()
-                                            activeView = null
-                                            activeSession = null
-                                            sessionGeneration++
-                                        }
-                                        runtime.storageController.clearDataForSessionContext(profile.id)
-                                        status = "Données du contexte effacées. Le profil conserve son nom et son identifiant."
-                                    }
-                                ) { Text("Effacer les données du profil") }
-                            }
+                DashboardScreen(
+                    profiles = profiles.map { ProfileUiModel(it.id, it.name, it.id == selectedId) },
+                    newProfileName = newName,
+                    onNewProfileNameChange = { newName = it },
+                    onCreateProfile = {
+                        val name = newName.trim()
+                        if (name.isNotEmpty() && profiles.none { it.name.equals(name, true) }) {
+                            val profile = SocialProfile("sd_" + UUID.randomUUID().toString(), name)
+                            prefs.edit().putString("profile_name_" + profile.id, profile.name).apply()
+                            saveProfiles(profiles + profile)
+                            selectedId = profile.id
+                            newName = ""
+                            status = "Profil créé."
+                        } else status = "Choisis un nom non vide et différent."
+                    },
+                    onOpenProfile = { profileId ->
+                        selectedId = profileId
+                        address = "https://www.mozilla.org/"
+                        browserVisible = true
+                    },
+                    onRenameProfile = { profileId ->
+                        profiles.firstOrNull { it.id == profileId }?.let {
+                            renameTarget = it
+                            renameValue = it.name
                         }
-                    }
-                    item {
-                        Text(
-                            "Protection anti-empreinte GeckoView activée pour tous les profils (Canvas/API ciblées et normalisation de certaines opérations JavaScript par le moteur). Chaque profil possède un contextId distinct pour isoler ses données de site. GeckoView 140 ne fournit pas d'API publique pour attribuer une empreinte matérielle arbitraire et différente à chaque session : les caractéristiques communes de l'appareil et du moteur peuvent donc rester visibles.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
-                        )
-                    }
-                }
-            }
+                    },
+                    onDeleteProfile = { profileId ->
+                        val profile = profiles.firstOrNull { it.id == profileId }
+                        if (profile != null) {
+                            if (selectedId == profileId) {
+                                activeView?.releaseSession()
+                                activeSession?.close()
+                                activeView = null
+                                activeSession = null
+                                browserVisible = false
+                            }
+                            runtime.storageController.clearDataForSessionContext(profileId)
+                            prefs.edit().remove("profile_name_" + profileId).apply()
+                            saveProfiles(profiles.filterNot { it.id == profileId })
+                            status = "Profil et données de contexte supprimés."
+                        }
+                    },
+                    assistantRunning = assistantRunning,
+                    onAssistantToggle = {
+                        assistantRunning = !assistantRunning
+                        status = if (assistantRunning) "Assistant démarré." else "Assistant mis en pause."
+                    },
+                    bubbleEnabled = bubbleEnabled,
+                    onBubbleEnabledChange = {
+                        bubbleEnabled = it
+                        prefs.edit().putBoolean("bubble_enabled", it).apply()
+                        status = "Préférence enregistrée. La bulle système sera activée dans l’étape service."
+                    },
+                    nightModeEnabled = nightModeEnabled,
+                    onNightModeEnabledChange = {
+                        nightModeEnabled = it
+                        prefs.edit().putBoolean("night_mode_enabled", it).apply()
+                    },
+                    batteryOptimizationEnabled = batteryOptimizationEnabled,
+                    onBatteryOptimizationChange = {
+                        batteryOptimizationEnabled = it
+                        prefs.edit().putBoolean("battery_optimization_enabled", it).apply()
+                    },
+                    statusMessage = status
+                )
+            } }
         }
     }
 
