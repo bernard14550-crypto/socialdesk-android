@@ -99,6 +99,8 @@ private fun SocialDeskApp(
     var selectedId by remember { mutableStateOf(profiles.first().id) }
     var screen by remember { mutableStateOf(DeskScreen.DASHBOARD) }
     var serviceRunning by remember { mutableStateOf(SocialDeskService.isRunning) }
+    var profileStates by remember { mutableStateOf(profiles.associate { it.id to taskCoordinator.getState(it.id) }) }
+    var availableMoney by remember { mutableStateOf(context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE).getString("available_money", "0.00") ?: "0.00") }
     var clearTarget by remember { mutableStateOf<SocialProfile?>(null) }
 
     val selectedProfile = profiles.firstOrNull { it.id == selectedId }
@@ -166,19 +168,6 @@ private fun SocialDeskApp(
                     onTaskStatus = { taskId, status ->
                         taskQueue.updateStatus(taskId, status)
                         tasks = taskQueue.getAll()
-                    },
-                    serviceRunning = serviceRunning,
-                    onStart = {
-                        SocialDeskService.start(context)
-                        serviceRunning = true
-                    },
-                    onStop = {
-                        SocialDeskService.stop(context)
-                        sessionManager.closeAll()
-                        profiles.forEach {
-                            taskCoordinator.setState(it.id, ProfileWorkState.PAUSED)
-                        }
-                        serviceRunning = false
                     },
                     onOpen = { profile ->
                         selectedId = profile.id
@@ -266,9 +255,6 @@ private fun DashboardScreen(
     onTaskDraftChange: (String) -> Unit,
     onImportTasks: () -> Unit,
     onTaskStatus: (String, TaskStatus) -> Unit,
-    serviceRunning: Boolean,
-    onStart: () -> Unit,
-    onStop: () -> Unit,
     onOpen: (SocialProfile) -> Unit,
     onToggleProfile: (SocialProfile) -> Unit,
     onClear: (SocialProfile) -> Unit
