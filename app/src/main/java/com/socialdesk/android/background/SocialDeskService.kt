@@ -197,10 +197,12 @@ class SocialDeskService : Service() {
         isRunning = true
         selected.forEach { profileId ->
             val profile = profiles.firstOrNull { it.id == profileId } ?: return@forEach
-            if (taskCoordinator.getState(profileId) != ProfileWorkState.PAUSED) {
-                // Each session remains in the shared runtime; only one GeckoView is attached.
-                sessionManager.getOrCreate(profile)
+            val currentTask = taskQueue.getAll().firstOrNull {
+                it.assignedProfileId == profileId &&
+                    (it.status == TaskStatus.IN_PROGRESS || it.status == TaskStatus.AWAITING_VERIFICATION)
             }
+            // Restore the last active task URL where possible; only one GeckoView is attached.
+            sessionManager.load(profile, currentTask?.targetUrl ?: profile.lastUrl)
             showFloatingBubble(profileId)
         }
     }
