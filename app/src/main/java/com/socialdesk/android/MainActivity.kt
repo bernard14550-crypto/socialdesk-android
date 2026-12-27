@@ -175,7 +175,16 @@ private fun SocialDeskApp(
                             profileStates[profileId] == ProfileWorkState.PAUSED) {
                             taskCoordinator.log(profileId + " est en pause ; reprends le profil avant de traiter cette tâche.")
                         } else {
-                            taskQueue.updateStatus(taskId, status)
+                            val note = when (status) {
+                                TaskStatus.IN_PROGRESS ->
+                                    "Profil ouvert. Effectue l'action demandée manuellement, puis reviens sur PR.SOCIAL."
+                                TaskStatus.AWAITING_VERIFICATION ->
+                                    "Action signalée comme effectuée. Vérifie la tâche dans PR.SOCIAL ; en attente de son acceptation."
+                                TaskStatus.COMPLETED ->
+                                    "Validation PR.SOCIAL confirmée manuellement par l'utilisateur."
+                                else -> ""
+                            }
+                            taskQueue.updateStatus(taskId, status, note)
                             tasks = taskQueue.getAll()
                             if (profileId != null && status == TaskStatus.IN_PROGRESS) {
                                 SocialDeskService.openTask(context, profileId, taskId)
@@ -183,6 +192,9 @@ private fun SocialDeskApp(
                                 screen = DeskScreen.BROWSER
                             } else if (profileId != null && status == TaskStatus.COMPLETED) {
                                 SocialDeskService.advanceToNextTask(context, profileId)
+                            }
+                            if (status == TaskStatus.AWAITING_VERIFICATION) {
+                                taskCoordinator.log((profileId ?: "Tâche") + " : attente de la vérification PR.SOCIAL.")
                             }
                         }
                     },
@@ -459,10 +471,17 @@ private fun TaskInboxCard(
                                 }
                                 if (task.status == TaskStatus.IN_PROGRESS) {
                                     Button(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.AWAITING_VERIFICATION) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB87525))
+                                    ) { Text("Action effectuée · vérifier", fontSize = 10.sp) }
+                                }
+                                if (task.status == TaskStatus.AWAITING_VERIFICATION) {
+                                    Button(
                                         onClick = { onTaskStatus(task.id, TaskStatus.COMPLETED) },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF248A6A))
-                                    ) { Text("Marquer terminée", fontSize = 10.sp) }
+                                    ) { Text("PR.SOCIAL a validé", fontSize = 10.sp) }
                                 }
                                 if (task.status != TaskStatus.COMPLETED) {
                                     TextButton(onClick = { onTaskStatus(task.id, TaskStatus.SKIPPED) }) {
@@ -475,7 +494,7 @@ private fun TaskInboxCard(
                 }
             }
             Text(
-                "L'attribution est automatique. L'exécution des interactions Instagram et leur validation restent manuelles.",
+                "Cycle : ouvrir la tâche → effectuer l'action manuellement → revenir sur PR.SOCIAL et demander sa vérification → confirmer ici uniquement après validation affichée par PR.SOCIAL. La tâche suivante ne démarre qu'après cette confirmation.",
                 color = Color(0xFF9BA8C3),
                 fontSize = 10.sp
             )
