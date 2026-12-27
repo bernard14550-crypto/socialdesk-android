@@ -33,6 +33,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -133,7 +134,7 @@ private fun SocialDeskApp(
     ) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (screen != DeskScreen.BROWSER) TopAppBar(
                     title = {
                         Column {
                             Text("SOCIALDESK", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
@@ -280,6 +281,7 @@ private fun SocialDeskApp(
                             profile = selectedProfile,
                             repository = repository,
                             sessionManager = sessionManager,
+                            onBubblesVisibilityChange = { visible -> SocialDeskService.setBubblesVisible(context, visible) },
                             onBack = {
                                 tasks = taskQueue.getAll()
                                 profileStates = profiles.associate { it.id to taskCoordinator.getState(it.id) }
@@ -727,14 +729,33 @@ private fun BrowserScreen(
     profile: SocialProfile,
     repository: ProfileRepository,
     sessionManager: GeckoSessionManager,
+    onBubblesVisibilityChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val session: GeckoSession = remember(profile.id) { sessionManager.getOrCreate(profile) }
     var address by remember(profile.id) { mutableStateOf(profile.lastUrl) }
+    var bubblesVisible by remember {
+        mutableStateOf(context.getSharedPreferences("socialdesk_runtime", android.content.Context.MODE_PRIVATE).getBoolean("bubbles_visible", true))
+    }
 
     Column(modifier.fillMaxSize().background(Color(0xFF090D18))) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("SocialDesk Browser", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(profile.name.uppercase(), color = Color(0xFF38C8D8), fontSize = 10.sp)
+            }
+            Text("Bulle flottante", color = Color(0xFF9BA8C3), fontSize = 11.sp)
+            Switch(checked = bubblesVisible, onCheckedChange = { visible ->
+                bubblesVisible = visible
+                onBubblesVisibilityChange(visible)
+            })
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -743,33 +764,21 @@ private fun BrowserScreen(
                 onValueChange = { address = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("Adresse · ${profile.name}") }
+                label = { Text("Adresse web") }
             )
             Button(onClick = {
                 val raw = address.trim()
-                val normalized = if (raw.startsWith("https://", true) || raw.startsWith("http://", true))
-                    raw else "https://$raw"
+                val normalized = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw
+                    else "https://$raw"
                 address = normalized
                 repository.saveLastUrl(profile.id, normalized)
                 sessionManager.load(profile, normalized)
             }) { Text("Aller") }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = { session.goBack() }) { Text("‹ Retour") }
-            OutlinedButton(onClick = { session.goForward() }) { Text("Avancer ›") }
-            OutlinedButton(onClick = { session.reload() }) { Text("Actualiser") }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text("Tableau") }
-        }
         AndroidView(
-            modifier = Modifier.fillMaxSize().weight(1f).padding(top = 6.dp),
+            modifier = Modifier.fillMaxSize().weight(1f),
             factory = { viewContext ->
-                org.mozilla.geckoview.GeckoView(viewContext).also { view ->
-                    view.setSession(session)
-                }
+                org.mozilla.geckoview.GeckoView(viewContext).also { it.setSession(session) }
             },
             update = { view ->
                 if (view.getSession() !== session) {
@@ -777,10 +786,7 @@ private fun BrowserScreen(
                     view.setSession(session)
                 }
             },
-            onRelease = { view ->
-                // Detach the view, but keep the profile's GeckoSession alive in the manager.
-                view.releaseSession()
-            }
+            onRelease = { view -> view.releaseSession() }
         )
     }
 }
