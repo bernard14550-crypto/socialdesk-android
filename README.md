@@ -2,27 +2,40 @@
 
 Android browser built with Kotlin, Jetpack Compose and Mozilla GeckoView.
 
-## Included
-- GeckoView embedded in the app.
-- One visible browser panel at a time.
-- Profile creation, renaming, selection and deletion.
-- A distinct GeckoSession context ID per profile.
-- Persistent context storage between normal app restarts.
-- Per-profile context data clearing.
-- GeckoView tracking protection enabled.
-- GitHub Actions debug APK build.
+## Multi-profile dashboard
+
+- Modern dark control dashboard for ten profile slots: b1 to b10.
+- Existing profile context IDs are retained during the initial b1-b10 migration so their existing GeckoView site data remains associated with the same context.
+- One persistent GeckoSession per profile in the app process, managed by a shared GeckoRuntime.
+- Only the selected profile is attached to the single visible GeckoView panel.
+- Each profile stores its last URL and has a separate GeckoView context ID for cookies and web storage.
+- User-started foreground service can open all ten profile sessions in the background and shows a persistent notification with a stop action.
+- Per-profile context data can be cleared from the dashboard.
+- A bounded activity log and per-profile runtime states are stored locally.
+
+## GeckoView protections
+
+The existing GeckoView runtime protections are preserved unchanged:
+- `setFingerprintingProtection(true)`
+- `setFingerprintingProtectionPrivateBrowsing(true)`
+- `setFdlibmMathEnabled(true)`
+
+No fingerprint spoofing, identity rotation, or hardware identity emulation is added.
+
+## Session and Android lifecycle limits
+
+Opening ten GeckoSessions does not guarantee that ten hidden pages will continuously execute JavaScript. Android may throttle or suspend background pages, and memory pressure can terminate renderer processes. The foreground service is user-started and uses the Android `dataSync` foreground-service type; Android 15+ applies a time budget to this type. The app must not promise indefinite background execution. Ten simultaneously loaded pages can use substantial RAM on an 8 GB phone; validate on the target device and reduce the number of loaded pages if the system becomes unstable.
+
+The current service manages browser sessions and their visible state. It does not automate likes, follows, comments, reposts, or other artificial engagement actions.
 
 ## Storage isolation
-GeckoView's GeckoSessionSettings.Builder.contextId partitions cookie jars and web storage such as LocalStorage between sessions using different context IDs. Context data is cleared with GeckoRuntime.storageController.clearDataForSessionContext(id).
+
+GeckoView's `GeckoSessionSettings.Builder.contextId` partitions cookie jars and web storage such as LocalStorage between sessions using different context IDs. Context data is cleared with `GeckoRuntime.storageController.clearDataForSessionContext(id)`.
 
 This does not claim every internal cache, history database, download, or browser subsystem is independently partitioned. Those require additional device-level verification.
 
-## Not included
-- Browser fingerprint spoofing or identity rotation to bypass platform restrictions.
-- Automated social actions.
-- Per-profile proxy routing; GeckoView runtime networking must be separately validated before promising proxy isolation.
-
 ## Build
-GitHub Actions runs :app:assembleDebug and uploads the SocialDesk-debug-apk artifact.
+
+GitHub Actions runs `:app:assembleDebug` and uploads the `SocialDesk-debug-apk` artifact.
 
 Requirements: JDK 17, Android SDK Platform 35, Gradle 8.9.
