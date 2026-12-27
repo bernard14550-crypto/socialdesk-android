@@ -96,7 +96,8 @@ class SocialDeskService : Service() {
                 showFloatingBubble(profileId)
                 floatingBubbles[profileId]?.refresh(paused)
                 if (!paused) {
-                    taskCoordinator.log("$profileId : reprise manuelle. La tâche suivante attend une action de l'utilisateur.")
+                    taskCoordinator.log("$profileId : reprise manuelle.")
+                    openNextTaskForProfile(profileId)
                 }
             }
 
