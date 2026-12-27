@@ -173,19 +173,19 @@ private fun SocialDeskApp(
                         tasks = taskQueue.getAll()
                     },
                     onOpen = { profile ->
-                        selectedId = profile.id
                         if (!Settings.canDrawOverlays(context)) {
                             context.startActivity(Intent(
                                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                                 Uri.parse("package:" + context.packageName)
                             ))
                         } else {
+                            selectedId = profile.id
                             SocialDeskService.start(context, profile.id)
                             serviceRunning = true
+                            if (!sessionManager.isOpen(profile.id)) sessionManager.load(profile, profile.lastUrl)
+                            screen = DeskScreen.BROWSER
+                            profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
                         }
-                        if (!sessionManager.isOpen(profile.id)) sessionManager.load(profile, profile.lastUrl)
-                        screen = DeskScreen.BROWSER
-                        profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
                     },
                     onToggleProfile = { profile ->
                         val paused = profileStates[profile.id] == ProfileWorkState.PAUSED
