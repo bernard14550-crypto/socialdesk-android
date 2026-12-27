@@ -1,6 +1,18 @@
 package com.socialdesk.android
 
 import android.Manifest
+import android.app.ActivityManager
+import android.net.TrafficStats
+import android.os.Process
+import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
@@ -123,13 +135,13 @@ private fun SocialDeskApp(
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFF8B7CFF),
-            secondary = Color(0xFF38C8D8),
-            background = Color(0xFF090D18),
-            surface = Color(0xFF141B2B),
-            surfaceVariant = Color(0xFF202A3D),
-            onBackground = Color(0xFFF4F6FF),
-            onSurface = Color(0xFFF4F6FF)
+            primary = Color(0xFFFF8A24),
+            secondary = Color(0xFFFFC04A),
+            background = Color(0xFF100B0A),
+            surface = Color(0xFF211512),
+            surfaceVariant = Color(0xFF35201A),
+            onBackground = Color(0xFFFFF2E8),
+            onSurface = Color(0xFFFFF2E8)
         )
     ) {
         Scaffold(
@@ -345,15 +357,13 @@ private fun DashboardScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(Modifier.padding(top = 18.dp)) {
-                Text("Centre de contrôle", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Dix espaces de navigation indépendants. Un seul navigateur affiché.",
-                    color = Color(0xFF9BA8C3),
-                    fontSize = 13.sp
-                )
-            }
+            NarutoDashboardHero(
+                subtitle = "SHINOBI CONTROL CENTER · 10 PROFILS",
+                description = "Un seul navigateur visible · données séparées par profil"
+            )
         }
+
+        item { DevicePerformanceCard() }
 
         item {
             val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED }
@@ -643,6 +653,125 @@ private fun TaskInboxCard(
                 "Cycle : ouvrir la tâche → effectuer l'action manuellement → revenir sur PR.SOCIAL et demander sa vérification → confirmer ici uniquement après validation affichée par PR.SOCIAL. La tâche suivante ne démarre qu'après cette confirmation.",
                 color = Color(0xFF9BA8C3),
                 fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun NarutoDashboardHero(subtitle: String, description: String) {
+    val transition = rememberInfiniteTransition(label = "chakra-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chakra-alpha"
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF28130F))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.padding(2.dp).height(76.dp).fillMaxWidth(0.24f)) {
+                val radius = size.minDimension * 0.34f
+                drawCircle(Color(0xFFFF6A18).copy(alpha = pulse * 0.20f), radius * 1.65f)
+                drawCircle(Color(0xFFFF8A24).copy(alpha = pulse), radius)
+                drawCircle(Color(0xFFFFD27A), radius * 0.38f)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("火影 · NARUTO MODE", color = Color(0xFFFFA33B), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                Text("SOCIALDESK", color = Color(0xFFFFF2E8), fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(subtitle, color = Color(0xFFFFC04A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = Color(0xFFD8B9A8), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicePerformanceCard() {
+    val context = LocalContext.current
+    var ramMb by remember { mutableStateOf(0) }
+    var cpuPercent by remember { mutableStateOf(0) }
+    var downKbps by remember { mutableStateOf(0L) }
+    var upKbps by remember { mutableStateOf(0L) }
+    var networkAvailable by remember { mutableStateOf(false) }
+    var gpuLabel by remember { mutableStateOf("Non disponible via Android standard") }
+    var previousCpu by remember { mutableStateOf(Process.getElapsedCpuTime()) }
+    var previousTime by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var previousRx by remember { mutableStateOf(TrafficStats.getUidRxBytes(Process.myUid())) }
+    var previousTx by remember { mutableStateOf(TrafficStats.getUidTxBytes(Process.myUid())) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val cpuNow = Process.getElapsedCpuTime()
+            val elapsed = (now - previousTime).coerceAtLeast(1L)
+            cpuPercent = (((cpuNow - previousCpu).coerceAtLeast(0L) * 100L) / elapsed).toInt().coerceAtLeast(0)
+            previousCpu = cpuNow
+            previousTime = now
+
+            val debugMemory = Debug.MemoryInfo()
+            Debug.getMemoryInfo(debugMemory)
+            ramMb = (debugMemory.totalPss / 1024).coerceAtLeast(0)
+
+            val rx = TrafficStats.getUidRxBytes(Process.myUid())
+            val tx = TrafficStats.getUidTxBytes(Process.myUid())
+            networkAvailable = rx != TrafficStats.UNSUPPORTED.toLong() && tx != TrafficStats.UNSUPPORTED.toLong()
+            if (networkAvailable) {
+                downKbps = (((rx - previousRx).coerceAtLeast(0L) * 1000L) / elapsed / 1024L)
+                upKbps = (((tx - previousTx).coerceAtLeast(0L) * 1000L) / elapsed / 1024L)
+                previousRx = rx
+                previousTx = tx
+            }
+            val connectivity = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            networkAvailable = connectivity.activeNetwork != null && connectivity.getNetworkCapabilities(connectivity.activeNetwork!!) != null
+            delay(1500)
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF211512))
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SURVEILLANCE DU SYSTÈME", color = Color(0xFFFFA33B), fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.8.sp)
+                Spacer(Modifier.weight(1f))
+                Text("LIVE · 1,5 s", color = Color(0xFF75D6A2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard("RAM APP", "$ramMb MB", "mémoire PSS", Modifier.weight(1f))
+                MetricCard("CPU APP", "$cpuPercent %", "charge du processus", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard("GPU", "N/D", "API non exposée", Modifier.weight(1f))
+                MetricCard("RÉSEAU", if (networkAvailable) "Connecté" else "Hors ligne", "état de connexion", Modifier.weight(1f))
+            }
+            Surface(color = Color(0xFF351D16), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("↓ RÉCEPTION", color = Color(0xFFD8B9A8), fontSize = 9.sp)
+                        Text("$downKbps KB/s", color = Color(0xFFFFC04A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("↑ ENVOI", color = Color(0xFFD8B9A8), fontSize = 9.sp)
+                        Text("$upKbps KB/s", color = Color(0xFFFFC04A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text(
+                "Mesures propres à SocialDesk. Le GPU n'est pas lisible de façon fiable sur tous les appareils Android ; aucun pourcentage n'est inventé.",
+                color = Color(0xFFD8B9A8), fontSize = 9.sp
             )
         }
     }
