@@ -1,11 +1,12 @@
 package com.socialdesk.android
 
+import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
@@ -29,8 +30,6 @@ private object GeckoRuntimeHolder {
     fun get(context: android.content.Context): GeckoRuntime =
         instance ?: synchronized(this) {
             instance ?: run {
-                // GeckoRuntime settings are process-wide in GeckoView. Enable the
-                // engine's supported fingerprinting defenses before creating it.
                 val runtimeSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
                     .build()
                     .apply {
@@ -38,7 +37,6 @@ private object GeckoRuntimeHolder {
                         setFingerprintingProtectionPrivateBrowsing(true)
                         setFdlibmMathEnabled(true)
                     }
-
                 GeckoRuntime.create(context.applicationContext, runtimeSettings)
                     .also { instance = it }
             }
@@ -46,9 +44,28 @@ private object GeckoRuntimeHolder {
 }
 
 class MainActivity : ComponentActivity() {
+    private fun syncAssistantService() {
+        val prefs = getSharedPreferences("socialdesk_profiles", MODE_PRIVATE)
+        if (prefs.getBoolean("bubble_enabled", false)) {
+            if (Settings.canDrawOverlays(this)) {
+                val serviceIntent = Intent(this, SocialDeskAssistantService::class.java)
+                    .setAction(SocialDeskAssistantService.ACTION_SHOW)
+                androidx.core.content.ContextCompat.startForegroundService(this, serviceIntent)
+            }
+        } else {
+            stopService(Intent(this, SocialDeskAssistantService::class.java)
+                .setAction(SocialDeskAssistantService.ACTION_STOP))
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent { SocialDeskBrowserApp() }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        syncAssistantService()
     }
 }
 
@@ -56,6 +73,7 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun SocialDeskBrowserApp() {
     val context = LocalContext.current
+    val activity = context as? MainActivity
     val prefs = remember {
         context.getSharedPreferences("socialdesk_profiles", android.content.Context.MODE_PRIVATE)
     }
@@ -132,7 +150,6 @@ private fun SocialDeskBrowserApp() {
                         activeSession = it
                     }
                 }
-
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     OutlinedTextField(
                         value = address,
@@ -232,10 +249,28 @@ private fun SocialDeskBrowserApp() {
                         status = if (assistantRunning) "Assistant démarré." else "Assistant mis en pause."
                     },
                     bubbleEnabled = bubbleEnabled,
-                    onBubbleEnabledChange = {
-                        bubbleEnabled = it
-                        prefs.edit().putBoolean("bubble_enabled", it).apply()
-                        status = "Préférence enregistrée. La bulle système sera activée dans l’étape service."
+                    onBubbleEnabledChange = { enabled ->
+                        bubbleEnabled = enabled
+                        prefs.edit().putBoolean("bubble_enabled", enabled).apply()
+                        if (enabled) {
+                            if (Settings.canDrawOverlays(context)) {
+                                val serviceIntent = Intent(context, SocialDeskAssistantService::class.java)
+                                    .setAction(SocialDeskAssistantService.ACTION_SHOW)
+                                androidx.core.content.ContextCompat.startForegroundService(context, serviceIntent)
+                                status = "Bulle flottante activée."
+                            } else {
+                                status = "Autorise l’affichage par-dessus les autres applis pour activer la bulle."
+                                val settingsIntent = Intent(
+                                    Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                    Uri.parse("package:" + context.packageName)
+                                )
+                                activity?.startActivity(settingsIntent)
+                            }
+                        } else {
+                            context.stopService(Intent(context, SocialDeskAssistantService::class.java)
+                                .setAction(SocialDeskAssistantService.ACTION_STOP))
+                            status = "Bulle flottante désactivée."
+                        }
                     },
                     nightModeEnabled = nightModeEnabled,
                     onNightModeEnabledChange = {
