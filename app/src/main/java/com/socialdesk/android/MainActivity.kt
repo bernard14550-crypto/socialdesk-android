@@ -354,7 +354,7 @@ private fun DashboardScreen(
     onClear: (SocialProfile) -> Unit
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFF090D18)).padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxSize().background(Color(0xFF100B0A)).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
@@ -379,7 +379,7 @@ private fun DashboardScreen(
             val earnedUsd = completedTasks.sumOf { it.rewardUsd }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -402,13 +402,13 @@ private fun DashboardScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("AVANCEMENT GLOBAL", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFF38C8D8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFFFFC04A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         androidx.compose.material3.LinearProgressIndicator(
                             progress = progress,
                             modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFF38C8D8),
-                            trackColor = Color(0xFF293449)
+                            color = Color(0xFFFFC04A),
+                            trackColor = Color(0xFF573024)
                         )
                     }
                     Surface(
@@ -460,7 +460,7 @@ private fun DashboardScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TES PROFILS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${profiles.size}/10", color = Color(0xFF38C8D8), fontSize = 12.sp)
+                Text("${profiles.size}/10", color = Color(0xFFFFC04A), fontSize = 12.sp)
             }
         }
 
@@ -491,7 +491,7 @@ private fun DashboardScreen(
 
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B100D)),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -524,7 +524,7 @@ private fun TaskInboxCard(
     onOpenPlatformVerification: (String) -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -559,21 +559,21 @@ private fun TaskInboxCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("FILE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${tasks.size} tâche(s)", color = Color(0xFF38C8D8), fontSize = 11.sp)
+                Text("${tasks.size} tâche(s)", color = Color(0xFFFFC04A), fontSize = 11.sp)
             }
             if (tasks.isEmpty()) {
                 Text("Aucune tâche importée.", color = Color(0xFF9BA8C3), fontSize = 12.sp)
             } else {
                 tasks.takeLast(12).reversed().forEach { task ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF241712)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(task.kind, color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Text(task.kind, color = Color(0xFFFFB36A), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
+                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFFFFC04A), fontSize = 10.sp)
                             }
                             Text(task.title, fontSize = 12.sp, maxLines = 3)
                             if (task.requiresProof) {
@@ -583,7 +583,7 @@ private fun TaskInboxCard(
                                 Text(task.note, color = Color(0xFF9BA8C3), fontSize = 10.sp, maxLines = 3)
                             }
                             if (task.targetLabel != null) {
-                                Text(task.targetLabel, color = Color(0xFFB8AEFF), fontSize = 10.sp)
+                                Text(task.targetLabel, color = Color(0xFFFFB36A), fontSize = 10.sp)
                             }
                             if (task.rewardUsd > 0.0) {
                                 Text(
@@ -604,7 +604,7 @@ private fun TaskInboxCard(
                                 },
                                 color = when (task.status) {
                                     TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
-                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFB8AEFF)
+                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFFFB36A)
                                     TaskStatus.FAILED -> Color(0xFFFF8585)
                                     else -> Color(0xFFFFC36A)
                                 },
@@ -782,13 +782,13 @@ private fun DevicePerformanceCard() {
 private fun MetricCard(label: String, value: String, detail: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(label, color = Color(0xFF9BA8C3), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(value, fontSize = 23.sp, fontWeight = FontWeight.Black)
-            Text(detail, color = Color(0xFF38C8D8), fontSize = 10.sp)
+            Text(detail, color = Color(0xFFFFC04A), fontSize = 10.sp)
         }
     }
 }
@@ -808,17 +808,17 @@ private fun ProfileCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF141B2B)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF211512)),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    color = Color(0xFF29264D),
+                    color = Color(0xFF512018),
                     shape = RoundedCornerShape(11.dp)
                 ) {
                     Text(profile.name.uppercase(), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold)
+                        color = Color(0xFFFFB36A), fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -831,7 +831,7 @@ private fun ProfileCard(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("$completedCount validées", color = Color(0xFF5FE0B0), fontSize = 11.sp)
                 Text("$pendingCount à faire", color = Color(0xFFFFC36A), fontSize = 11.sp)
-                Text("$waitingCount à vérifier", color = Color(0xFFB8AEFF), fontSize = 11.sp)
+                Text("$waitingCount à vérifier", color = Color(0xFFFFB36A), fontSize = 11.sp)
             }
             Text(
                 "Récompenses validées : $" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
@@ -869,14 +869,14 @@ private fun BrowserScreen(
         mutableStateOf(context.getSharedPreferences("socialdesk_runtime", android.content.Context.MODE_PRIVATE).getBoolean("bubbles_visible", true))
     }
 
-    Column(modifier.fillMaxSize().background(Color(0xFF090D18))) {
+    Column(modifier.fillMaxSize().background(Color(0xFF100B0A))) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(Modifier.weight(1f)) {
                 Text("SocialDesk Browser", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(profile.name.uppercase(), color = Color(0xFF38C8D8), fontSize = 10.sp)
+                Text(profile.name.uppercase(), color = Color(0xFFFFC04A), fontSize = 10.sp)
             }
             Text("Bulle flottante", color = Color(0xFF9BA8C3), fontSize = 11.sp)
             Switch(checked = bubblesVisible, onCheckedChange = { visible ->
