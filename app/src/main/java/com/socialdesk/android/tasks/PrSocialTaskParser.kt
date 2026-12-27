@@ -16,6 +16,10 @@ object PrSocialTaskParser {
     )
     private val handlePattern = Regex("""@[A-Za-z0-9._]{1,30}""")
     private val rewardPattern = Regex("""\$\s*(\d+(?:[.,]\d{1,6})?)""")
+    private val instagramUrlPattern = Regex(
+        """(?:(?:https?://)?(?:www\.)?instagram\.com/[^\s<>"']+)""",
+        RegexOption.IGNORE_CASE
+    )
 
     fun parse(description: String): PrSocialTask? {
         val text = description.trim().replace(Regex("""\s+"""), " ")
@@ -63,20 +67,20 @@ object PrSocialTaskParser {
     }
 
     fun extractInstagramUrl(text: String): String? {
-        val candidate = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
-            .findAll(text)
+        val rawCandidate = instagramUrlPattern.findAll(text)
             .map { it.value.trimEnd('.', ',', ';', ')', ']', '}') }
-            .firstOrNull { raw ->
-                runCatching {
-                    val host = URI(raw).host ?: return@runCatching false
-                    instagramHost.matches(host)
-                }.getOrDefault(false)
-            } ?: return null
+            .firstOrNull() ?: return null
+
+        val candidate = if (rawCandidate.startsWith("http://", true) ||
+            rawCandidate.startsWith("https://", true)
+        ) rawCandidate else "https://$rawCandidate"
 
         return runCatching {
             val uri = URI(candidate)
-            if (uri.scheme !in setOf("http", "https")) null
-            else URI("https", uri.userInfo, uri.host, uri.port, uri.path, uri.query, null).toString()
+            val host = uri.host ?: return@runCatching null
+            if (!instagramHost.matches(host)) return@runCatching null
+            if (uri.scheme !in setOf("http", "https")) return@runCatching null
+            URI("https", uri.userInfo, uri.host, uri.port, uri.path, uri.query, null).toString()
         }.getOrNull()
     }
 }
