@@ -159,7 +159,7 @@ class FloatingProgressBubble(
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                val start = view.getTag(R.idTag) as? FloatArray ?: return true
+                val start = dragStart ?: return true
                 val dx = event.rawX - start[0]
                 val dy = event.rawY - start[1]
                 if (abs(dx) + abs(dy) > dp(5)) {
@@ -171,8 +171,9 @@ class FloatingProgressBubble(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val moved = view.getTag(R.idMovedTag) as? Boolean ?: false
-                view.setTag(R.idMovedTag, false)
+                val moved = dragMoved
+                dragStart = null
+                dragMoved = false
                 if (!moved && event.action == MotionEvent.ACTION_UP) {
                     expanded = !expanded
                     applyExpandedState()
@@ -192,7 +193,7 @@ class FloatingProgressBubble(
         params.height = if (expanded) WindowManager.LayoutParams.WRAP_CONTENT else dp(58)
         badge.text = if (expanded) "●  $profileId  ·  réduire" else profileId.uppercase()
         badge.layoutParams = LinearLayout.LayoutParams(
-            if (expanded) LayoutParams.MATCH_PARENT else dp(58),
+            if (expanded) LinearLayout.LayoutParams.MATCH_PARENT else dp(58),
             if (expanded) dp(36) else dp(58)
         )
         val visibility = if (expanded) View.VISIBLE else View.GONE
