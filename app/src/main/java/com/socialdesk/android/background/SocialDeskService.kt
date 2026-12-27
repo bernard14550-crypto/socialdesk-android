@@ -67,6 +67,8 @@ class SocialDeskService : Service() {
 
         when (action) {
             ACTION_SET_BUBBLES -> {
+                enterForeground()
+                isRunning = true
                 val visible = intent.getBooleanExtra(EXTRA_BUBBLES_VISIBLE, true)
                 getSharedPreferences(PREFS_RUNTIME, MODE_PRIVATE).edit().putBoolean(KEY_BUBBLES_VISIBLE, visible).apply()
                 if (visible) startedProfiles().forEach { showFloatingBubble(it) }
