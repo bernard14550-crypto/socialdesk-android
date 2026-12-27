@@ -180,6 +180,18 @@ private fun SocialDeskApp(
                         taskDraft = ""
                         taskCoordinator.log("Tâches analysées et distribuées aux profils disponibles.")
                     },
+                    onOpenPlatformVerification = { profileId ->
+                        val profile = profiles.firstOrNull { it.id == profileId }
+                        if (profile != null) {
+                            val tasksUrl = "https://pr.social/tasks?net=instagram"
+                            repository.saveLastUrl(profileId, tasksUrl)
+                            SocialDeskService.start(context, profileId)
+                            sessionManager.load(profile.copy(lastUrl = tasksUrl), tasksUrl)
+                            selectedId = profileId
+                            profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
+                            screen = DeskScreen.BROWSER
+                        }
+                    },
                     onTaskStatus = { taskId, status ->
                         val task = tasks.firstOrNull { it.id == taskId }
                         val profileId = task?.assignedProfileId
@@ -300,6 +312,7 @@ private fun DashboardScreen(
     onTaskDraftChange: (String) -> Unit,
     onImportTasks: () -> Unit,
     onTaskStatus: (String, TaskStatus) -> Unit,
+    onOpenPlatformVerification: (String) -> Unit,
     onOpen: (SocialProfile) -> Unit,
     onToggleProfile: (SocialProfile) -> Unit,
     onClear: (SocialProfile) -> Unit
@@ -403,7 +416,8 @@ private fun DashboardScreen(
                 draft = taskDraft,
                 onDraftChange = onTaskDraftChange,
                 onImport = onImportTasks,
-                onTaskStatus = onTaskStatus
+                onTaskStatus = onTaskStatus,
+                onOpenPlatformVerification = onOpenPlatformVerification
             )
         }
 
@@ -471,7 +485,8 @@ private fun TaskInboxCard(
     draft: String,
     onDraftChange: (String) -> Unit,
     onImport: () -> Unit,
-    onTaskStatus: (String, TaskStatus) -> Unit
+    onTaskStatus: (String, TaskStatus) -> Unit,
+    onOpenPlatformVerification: (String) -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
@@ -551,6 +566,12 @@ private fun TaskInboxCard(
                             )
                             if (task.targetUrl != null) {
                                 Text(task.targetUrl, color = Color(0xFF9BA8C3), fontSize = 9.sp, maxLines = 1)
+                            }
+                            if (task.status == TaskStatus.AWAITING_VERIFICATION && task.assignedProfileId != null) {
+                                OutlinedButton(
+                                    onClick = { onOpenPlatformVerification(task.assignedProfileId) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Ouvrir Mes tâches PR.SOCIAL") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (task.status == TaskStatus.REVIEW_REQUIRED || task.status == TaskStatus.QUEUED) {
