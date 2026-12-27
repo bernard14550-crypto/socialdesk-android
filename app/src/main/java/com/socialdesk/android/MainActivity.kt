@@ -362,7 +362,8 @@ private fun DashboardScreen(
                         MetricCard("EN VÉRIFICATION", verificationTotal.toString(), "en attente PR.SOCIAL", Modifier.weight(1f))
                         MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
                     }
-                    val progress = if (tasks.isEmpty()) 0f else completedTotal.toFloat() / tasks.size.toFloat()
+                    val progressBase = tasks.count { it.status != TaskStatus.SKIPPED && it.status != TaskStatus.FAILED }
+                    val progress = if (progressBase == 0) 0f else completedTotal.toFloat() / progressBase.toFloat()
                     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("AVANCEMENT GLOBAL", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
@@ -501,7 +502,7 @@ private fun TaskInboxCard(
                 fontSize = 11.sp
             )
             Text(
-                "Les plafonds horaires et la disponibilité des tâches sont fixés par PR.SOCIAL. L'application ne les contourne pas et ne réalise pas les actions à ta place.",
+                "Les plafonds horaires et la disponibilité sont fixés par PR.SOCIAL. Utilise uniquement ton compte social authentique associé ; l'application ne contourne pas les limites et n'effectue pas les actions à ta place.",
                 color = Color(0xFFFFC36A),
                 fontSize = 10.sp
             )
@@ -541,6 +542,12 @@ private fun TaskInboxCard(
                                 Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
                             }
                             Text(task.title, fontSize = 12.sp, maxLines = 3)
+                            if (task.requiresProof) {
+                                Text("Preuve demandée par la tâche", color = Color(0xFFFFC36A), fontSize = 10.sp)
+                            }
+                            if (task.note.isNotBlank()) {
+                                Text(task.note, color = Color(0xFF9BA8C3), fontSize = 10.sp, maxLines = 3)
+                            }
                             if (task.targetLabel != null) {
                                 Text(task.targetLabel, color = Color(0xFFB8AEFF), fontSize = 10.sp)
                             }
