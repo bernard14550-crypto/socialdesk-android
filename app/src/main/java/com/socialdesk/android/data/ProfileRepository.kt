@@ -12,8 +12,9 @@ class ProfileRepository(context: Context) {
     @Synchronized
     fun ensureTenProfiles(): List<SocialProfile> {
         val existing = readProfiles()
+        val existingById = existing.associateBy { it.id }
         val result = (1..10).map { index ->
-            val old = existing.getOrNull(index - 1)
+            val old = existingById["b$index"]
             if (old != null) {
                 // Keep the old context ID so existing cookies and site data remain attached.
                 old.copy(name = "b$index")
