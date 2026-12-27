@@ -17,17 +17,20 @@ import com.socialdesk.android.browser.GeckoSessionManager
 import com.socialdesk.android.data.ProfileRepository
 import com.socialdesk.android.tasks.ProfileTaskCoordinator
 import com.socialdesk.android.tasks.ProfileWorkState
+import com.socialdesk.android.tasks.TaskQueueRepository
 
 class SocialDeskService : Service() {
     private lateinit var sessionManager: GeckoSessionManager
     private lateinit var profileRepository: ProfileRepository
     private lateinit var taskCoordinator: ProfileTaskCoordinator
+    private lateinit var taskQueue: TaskQueueRepository
 
     override fun onCreate() {
         super.onCreate()
         sessionManager = GeckoSessionManager.get(this)
         profileRepository = ProfileRepository(this)
         taskCoordinator = ProfileTaskCoordinator(this)
+        taskQueue = TaskQueueRepository(this)
         createNotificationChannel()
     }
 
@@ -59,7 +62,9 @@ class SocialDeskService : Service() {
         profiles.forEach { taskCoordinator.setState(it.id, ProfileWorkState.OPENING) }
         sessionManager.openAll(profiles)
         profiles.forEach { taskCoordinator.setState(it.id, ProfileWorkState.SESSION_OPEN) }
+        val assignedTasks = taskQueue.assignQueued(profiles.map { it.id })
         taskCoordinator.log("Dix sessions GeckoView ouvertes; une seule vue est affichée à la fois.")
+        taskCoordinator.log("${assignedTasks.size} tâche(s) en attente attribuées aux profils pour validation utilisateur.")
         return START_STICKY
     }
 
