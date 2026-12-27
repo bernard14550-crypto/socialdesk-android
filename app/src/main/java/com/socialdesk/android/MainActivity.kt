@@ -1,6 +1,7 @@
 package com.socialdesk.android
 
 import android.os.Bundle
+import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
@@ -13,6 +14,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoRuntimeSettings
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoSessionSettings
 import org.mozilla.geckoview.GeckoView
@@ -22,29 +24,42 @@ private data class SocialProfile(val id: String, val name: String)
 
 private object GeckoRuntimeHolder {
     @Volatile private var instance: GeckoRuntime? = null
+    @Volatile private var extensionInstalled: Boolean = false
 
     fun get(context: android.content.Context): GeckoRuntime =
         instance ?: synchronized(this) {
             instance ?: run {
-                // GeckoRuntime settings are process-wide in GeckoView. Enable the
-                // engine's supported fingerprinting defenses before creating it.
-                val runtimeSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
+                val runtimeSettings = GeckoRuntimeSettings.Builder()
                     .build()
-                    .apply {
-                        setFingerprintingProtection(true)
-                        setFingerprintingProtectionPrivateBrowsing(true)
-                        setFdlibmMathEnabled(true)
-                    }
 
                 GeckoRuntime.create(context.applicationContext, runtimeSettings)
                     .also { instance = it }
             }
         }
+
+    fun ensurePbnetExtension(context: android.content.Context, runtime: GeckoRuntime) {
+        if (extensionInstalled) return
+        synchronized(this) {
+            if (extensionInstalled) return
+            try {
+                runtime.webExtensionController.ensureBuiltIn(
+                    "resource://android/assets/extensions/pbnet/",
+                    "pbnet@socialdesk"
+                )
+                extensionInstalled = true
+                Log.d("SD-Ext", "pbnet extension installed")
+            } catch (e: Exception) {
+                Log.e("SD-Ext", "extension install failed", e)
+            }
+        }
+    }
 }
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val runtime = GeckoRuntimeHolder.get(this)
+        GeckoRuntimeHolder.ensurePbnetExtension(this, runtime)
         setContent { SocialDeskBrowserApp() }
     }
 }
@@ -76,7 +91,7 @@ private fun SocialDeskBrowserApp() {
     var selectedId by remember { mutableStateOf(profiles.firstOrNull()?.id) }
     var browserVisible by remember { mutableStateOf(false) }
     var newName by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("https://www.mozilla.org/") }
+    var address by remember { mutableStateOf("https://pr.social/tasks") }
     var status by remember { mutableStateOf("Prêt") }
     var renameTarget by remember { mutableStateOf<SocialProfile?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -126,6 +141,16 @@ private fun SocialDeskBrowserApp() {
                     }
                 }
 
+                DisposableEffect(session) {
+                    val controller = AutomationController(
+                        context = context,
+                        session = session,
+                        onStatus = { status = it }
+                    )
+                    controller.start()
+                    onDispose { controller.stop() }
+                }
+
                 Column(Modifier.fillMaxSize().padding(padding)) {
                     OutlinedTextField(
                         value = address,
@@ -149,6 +174,12 @@ private fun SocialDeskBrowserApp() {
                         OutlinedButton(onClick = { session.goForward() }) { Text("→") }
                         OutlinedButton(onClick = { session.reload() }) { Text("↻") }
                     }
+                    Text(
+                        status,
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                        color = MaterialTheme.colorScheme.primary
+                    )
                     key(profileId, sessionGeneration) {
                         AndroidView(
                             modifier = Modifier.fillMaxSize().weight(1f),
@@ -216,7 +247,7 @@ private fun SocialDeskBrowserApp() {
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                     Button(onClick = {
                                         selectedId = profile.id
-                                        address = "https://www.mozilla.org/"
+                                        address = "https://pr.social/tasks"
                                         browserVisible = true
                                     }) { Text("Ouvrir") }
                                     OutlinedButton(onClick = {
@@ -256,7 +287,7 @@ private fun SocialDeskBrowserApp() {
                     }
                     item {
                         Text(
-                            "Protection anti-empreinte GeckoView activée pour tous les profils (Canvas/API ciblées et normalisation de certaines opérations JavaScript par le moteur). Chaque profil possède un contextId distinct pour isoler ses données de site. GeckoView 140 ne fournit pas d'API publique pour attribuer une empreinte matérielle arbitraire et différente à chaque session : les caractéristiques communes de l'appareil et du moteur peuvent donc rester visibles.",
+                            "Automatisation : ouvre un profil, connecte-toi à pr.social (une fois), puis navigue vers /tasks. Le contrôleur démarre automatiquement les tâches Instagram (suivre / liker), revient vérifier, et gère les pauses anti-ban.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.secondary
                         )

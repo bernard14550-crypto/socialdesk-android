@@ -1,0 +1,18 @@
+{
+  "manifest_version": 2,
+  "name": "pbnet",
+  "version": "1.0",
+  "description": "Reseau hook pour SocialDesk",
+  "content_scripts": [
+    {
+      "matches": [
+        "*://pr.social/*",
+        "*://*.pr.social/*",
+        "*://*.instagram.com/*"
+      ],
+      "js": ["content_hook.js"],
+      "run_at": "document_start",
+      "all_frames": true
+    }
+  ]
+}
