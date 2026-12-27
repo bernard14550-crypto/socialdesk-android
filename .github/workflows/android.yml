@@ -1,4 +1,5 @@
 name: Build SocialDesk APK
+# Builds the per-profile dashboard and floating-session controls.
 
 on:
   push:
