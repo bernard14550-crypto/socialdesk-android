@@ -1,6 +1,19 @@
 package com.socialdesk.android
 
 import android.Manifest
+import android.app.ActivityManager
+import android.net.TrafficStats
+import android.os.Process
+import android.os.Debug
+import android.os.SystemClock
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.delay
 import android.content.pm.PackageManager
 import android.content.Intent
 import android.net.Uri
@@ -33,6 +46,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,18 +136,18 @@ private fun SocialDeskApp(
 
     MaterialTheme(
         colorScheme = darkColorScheme(
-            primary = Color(0xFF8B7CFF),
-            secondary = Color(0xFF38C8D8),
-            background = Color(0xFF090D18),
-            surface = Color(0xFF141B2B),
-            surfaceVariant = Color(0xFF202A3D),
-            onBackground = Color(0xFFF4F6FF),
-            onSurface = Color(0xFFF4F6FF)
+            primary = Color(0xFFFF8A24),
+            secondary = Color(0xFFFFC04A),
+            background = Color(0xFF100B0A),
+            surface = Color(0xFF211512),
+            surfaceVariant = Color(0xFF35201A),
+            onBackground = Color(0xFFFFF2E8),
+            onSurface = Color(0xFFFFF2E8)
         )
     ) {
         Scaffold(
             topBar = {
-                TopAppBar(
+                if (screen != DeskScreen.BROWSER) TopAppBar(
                     title = {
                         Column {
                             Text("SOCIALDESK", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
@@ -280,6 +294,7 @@ private fun SocialDeskApp(
                             profile = selectedProfile,
                             repository = repository,
                             sessionManager = sessionManager,
+                            onBubblesVisibilityChange = { visible -> SocialDeskService.setBubblesVisible(context, visible) },
                             onBack = {
                                 tasks = taskQueue.getAll()
                                 profileStates = profiles.associate { it.id to taskCoordinator.getState(it.id) }
@@ -339,19 +354,17 @@ private fun DashboardScreen(
     onClear: (SocialProfile) -> Unit
 ) {
     LazyColumn(
-        modifier = modifier.fillMaxSize().background(Color(0xFF090D18)).padding(horizontal = 16.dp),
+        modifier = modifier.fillMaxSize().background(Color(0xFF100B0A)).padding(horizontal = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(Modifier.padding(top = 18.dp)) {
-                Text("Centre de contrôle", fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                Text(
-                    "Dix espaces de navigation indépendants. Un seul navigateur affiché.",
-                    color = Color(0xFF9BA8C3),
-                    fontSize = 13.sp
-                )
-            }
+            NarutoDashboardHero(
+                subtitle = "SHINOBI CONTROL CENTER · 10 PROFILS",
+                description = "Un seul navigateur visible · données séparées par profil"
+            )
         }
+
+        item { DevicePerformanceCard() }
 
         item {
             val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED }
@@ -366,7 +379,7 @@ private fun DashboardScreen(
             val earnedUsd = completedTasks.sumOf { it.rewardUsd }
 
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -389,13 +402,13 @@ private fun DashboardScreen(
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text("AVANCEMENT GLOBAL", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Spacer(Modifier.weight(1f))
-                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFF38C8D8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFFFFC04A), fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                         androidx.compose.material3.LinearProgressIndicator(
                             progress = progress,
                             modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFF38C8D8),
-                            trackColor = Color(0xFF293449)
+                            color = Color(0xFFFFC04A),
+                            trackColor = Color(0xFF573024)
                         )
                     }
                     Surface(
@@ -447,7 +460,7 @@ private fun DashboardScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TES PROFILS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${profiles.size}/10", color = Color(0xFF38C8D8), fontSize = 12.sp)
+                Text("${profiles.size}/10", color = Color(0xFFFFC04A), fontSize = 12.sp)
             }
         }
 
@@ -478,7 +491,7 @@ private fun DashboardScreen(
 
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1B100D)),
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -511,7 +524,7 @@ private fun TaskInboxCard(
     onOpenPlatformVerification: (String) -> Unit
 ) {
     Card(
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
         shape = RoundedCornerShape(20.dp),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -546,21 +559,21 @@ private fun TaskInboxCard(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("FILE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 Spacer(Modifier.weight(1f))
-                Text("${tasks.size} tâche(s)", color = Color(0xFF38C8D8), fontSize = 11.sp)
+                Text("${tasks.size} tâche(s)", color = Color(0xFFFFC04A), fontSize = 11.sp)
             }
             if (tasks.isEmpty()) {
                 Text("Aucune tâche importée.", color = Color(0xFF9BA8C3), fontSize = 12.sp)
             } else {
                 tasks.takeLast(12).reversed().forEach { task ->
                     Card(
-                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF241712)),
                         shape = RoundedCornerShape(12.dp)
                     ) {
                         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text(task.kind, color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Text(task.kind, color = Color(0xFFFFB36A), fontWeight = FontWeight.Bold, fontSize = 10.sp)
                                 Spacer(Modifier.weight(1f))
-                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
+                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFFFFC04A), fontSize = 10.sp)
                             }
                             Text(task.title, fontSize = 12.sp, maxLines = 3)
                             if (task.requiresProof) {
@@ -570,7 +583,7 @@ private fun TaskInboxCard(
                                 Text(task.note, color = Color(0xFF9BA8C3), fontSize = 10.sp, maxLines = 3)
                             }
                             if (task.targetLabel != null) {
-                                Text(task.targetLabel, color = Color(0xFFB8AEFF), fontSize = 10.sp)
+                                Text(task.targetLabel, color = Color(0xFFFFB36A), fontSize = 10.sp)
                             }
                             if (task.rewardUsd > 0.0) {
                                 Text(
@@ -591,7 +604,7 @@ private fun TaskInboxCard(
                                 },
                                 color = when (task.status) {
                                     TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
-                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFB8AEFF)
+                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFFFB36A)
                                     TaskStatus.FAILED -> Color(0xFFFF8585)
                                     else -> Color(0xFFFFC36A)
                                 },
@@ -647,16 +660,135 @@ private fun TaskInboxCard(
 }
 
 @Composable
+private fun NarutoDashboardHero(subtitle: String, description: String) {
+    val transition = rememberInfiniteTransition(label = "chakra-pulse")
+    val pulse by transition.animateFloat(
+        initialValue = 0.35f,
+        targetValue = 0.9f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(1700, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "chakra-alpha"
+    )
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF28130F))
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(18.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            androidx.compose.foundation.Canvas(Modifier.padding(2.dp).height(76.dp).fillMaxWidth(0.24f)) {
+                val radius = size.minDimension * 0.34f
+                drawCircle(Color(0xFFFF6A18).copy(alpha = pulse * 0.20f), radius * 1.65f)
+                drawCircle(Color(0xFFFF8A24).copy(alpha = pulse), radius)
+                drawCircle(Color(0xFFFFD27A), radius * 0.38f)
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("火影 · NARUTO MODE", color = Color(0xFFFFA33B), fontSize = 10.sp, fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                Text("SOCIALDESK", color = Color(0xFFFFF2E8), fontSize = 25.sp, fontWeight = FontWeight.Black, letterSpacing = 1.sp)
+                Text(subtitle, color = Color(0xFFFFC04A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Text(description, color = Color(0xFFD8B9A8), fontSize = 10.sp)
+            }
+        }
+    }
+}
+
+@Composable
+private fun DevicePerformanceCard() {
+    val context = LocalContext.current
+    var ramMb by remember { mutableStateOf(0) }
+    var cpuPercent by remember { mutableStateOf(0) }
+    var downKbps by remember { mutableStateOf(0L) }
+    var upKbps by remember { mutableStateOf(0L) }
+    var networkAvailable by remember { mutableStateOf(false) }
+    var gpuLabel by remember { mutableStateOf("Non disponible via Android standard") }
+    var previousCpu by remember { mutableStateOf(Process.getElapsedCpuTime()) }
+    var previousTime by remember { mutableStateOf(SystemClock.elapsedRealtime()) }
+    var previousRx by remember { mutableStateOf(TrafficStats.getUidRxBytes(Process.myUid())) }
+    var previousTx by remember { mutableStateOf(TrafficStats.getUidTxBytes(Process.myUid())) }
+
+    LaunchedEffect(Unit) {
+        while (true) {
+            val now = SystemClock.elapsedRealtime()
+            val cpuNow = Process.getElapsedCpuTime()
+            val elapsed = (now - previousTime).coerceAtLeast(1L)
+            cpuPercent = (((cpuNow - previousCpu).coerceAtLeast(0L) * 100L) / elapsed).toInt().coerceAtLeast(0)
+            previousCpu = cpuNow
+            previousTime = now
+
+            val debugMemory = Debug.MemoryInfo()
+            Debug.getMemoryInfo(debugMemory)
+            ramMb = (debugMemory.totalPss / 1024).coerceAtLeast(0)
+
+            val rx = TrafficStats.getUidRxBytes(Process.myUid())
+            val tx = TrafficStats.getUidTxBytes(Process.myUid())
+            networkAvailable = rx != TrafficStats.UNSUPPORTED.toLong() && tx != TrafficStats.UNSUPPORTED.toLong()
+            if (networkAvailable) {
+                downKbps = (((rx - previousRx).coerceAtLeast(0L) * 1000L) / elapsed / 1024L)
+                upKbps = (((tx - previousTx).coerceAtLeast(0L) * 1000L) / elapsed / 1024L)
+                previousRx = rx
+                previousTx = tx
+            }
+            val connectivity = context.getSystemService(android.content.Context.CONNECTIVITY_SERVICE) as android.net.ConnectivityManager
+            networkAvailable = connectivity.activeNetwork != null && connectivity.getNetworkCapabilities(connectivity.activeNetwork!!) != null
+            delay(1500)
+        }
+    }
+
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF211512))
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("SURVEILLANCE DU SYSTÈME", color = Color(0xFFFFA33B), fontWeight = FontWeight.Black, fontSize = 11.sp, letterSpacing = 0.8.sp)
+                Spacer(Modifier.weight(1f))
+                Text("LIVE · 1,5 s", color = Color(0xFF75D6A2), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard("RAM APP", "$ramMb MB", "mémoire PSS", Modifier.weight(1f))
+                MetricCard("CPU APP", "$cpuPercent %", "charge du processus", Modifier.weight(1f))
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MetricCard("GPU", "N/D", "API non exposée", Modifier.weight(1f))
+                MetricCard("RÉSEAU", if (networkAvailable) "Connecté" else "Hors ligne", "état de connexion", Modifier.weight(1f))
+            }
+            Surface(color = Color(0xFF351D16), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth()) {
+                Row(Modifier.padding(11.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("↓ RÉCEPTION", color = Color(0xFFD8B9A8), fontSize = 9.sp)
+                        Text("$downKbps KB/s", color = Color(0xFFFFC04A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("↑ ENVOI", color = Color(0xFFD8B9A8), fontSize = 9.sp)
+                        Text("$upKbps KB/s", color = Color(0xFFFFC04A), fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Text(
+                "Mesures propres à SocialDesk. Le GPU n'est pas lisible de façon fiable sur tous les appareils Android ; aucun pourcentage n'est inventé.",
+                color = Color(0xFFD8B9A8), fontSize = 9.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun MetricCard(label: String, value: String, detail: String, modifier: Modifier = Modifier) {
     Card(
         modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF281A16)),
         shape = RoundedCornerShape(16.dp)
     ) {
         Column(Modifier.padding(12.dp)) {
             Text(label, color = Color(0xFF9BA8C3), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             Text(value, fontSize = 23.sp, fontWeight = FontWeight.Black)
-            Text(detail, color = Color(0xFF38C8D8), fontSize = 10.sp)
+            Text(detail, color = Color(0xFFFFC04A), fontSize = 10.sp)
         }
     }
 }
@@ -676,17 +808,17 @@ private fun ProfileCard(
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF141B2B)),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF211512)),
         shape = RoundedCornerShape(18.dp)
     ) {
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Surface(
-                    color = Color(0xFF29264D),
+                    color = Color(0xFF512018),
                     shape = RoundedCornerShape(11.dp)
                 ) {
                     Text(profile.name.uppercase(), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold)
+                        color = Color(0xFFFFB36A), fontWeight = FontWeight.Bold)
                 }
                 Spacer(Modifier.weight(1f))
                 Text(
@@ -699,7 +831,7 @@ private fun ProfileCard(
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text("$completedCount validées", color = Color(0xFF5FE0B0), fontSize = 11.sp)
                 Text("$pendingCount à faire", color = Color(0xFFFFC36A), fontSize = 11.sp)
-                Text("$waitingCount à vérifier", color = Color(0xFFB8AEFF), fontSize = 11.sp)
+                Text("$waitingCount à vérifier", color = Color(0xFFFFB36A), fontSize = 11.sp)
             }
             Text(
                 "Récompenses validées : $" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
@@ -727,14 +859,33 @@ private fun BrowserScreen(
     profile: SocialProfile,
     repository: ProfileRepository,
     sessionManager: GeckoSessionManager,
+    onBubblesVisibilityChange: (Boolean) -> Unit,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
     val session: GeckoSession = remember(profile.id) { sessionManager.getOrCreate(profile) }
     var address by remember(profile.id) { mutableStateOf(profile.lastUrl) }
+    var bubblesVisible by remember {
+        mutableStateOf(context.getSharedPreferences("socialdesk_runtime", android.content.Context.MODE_PRIVATE).getBoolean("bubbles_visible", true))
+    }
 
-    Column(modifier.fillMaxSize().background(Color(0xFF090D18))) {
+    Column(modifier.fillMaxSize().background(Color(0xFF100B0A))) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text("SocialDesk Browser", fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(profile.name.uppercase(), color = Color(0xFFFFC04A), fontSize = 10.sp)
+            }
+            Text("Bulle flottante", color = Color(0xFF9BA8C3), fontSize = 11.sp)
+            Switch(checked = bubblesVisible, onCheckedChange = { visible ->
+                bubblesVisible = visible
+                onBubblesVisibilityChange(visible)
+            })
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 3.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -743,33 +894,21 @@ private fun BrowserScreen(
                 onValueChange = { address = it },
                 modifier = Modifier.weight(1f),
                 singleLine = true,
-                label = { Text("Adresse · ${profile.name}") }
+                label = { Text("Adresse web") }
             )
             Button(onClick = {
                 val raw = address.trim()
-                val normalized = if (raw.startsWith("https://", true) || raw.startsWith("http://", true))
-                    raw else "https://$raw"
+                val normalized = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw
+                    else "https://$raw"
                 address = normalized
                 repository.saveLastUrl(profile.id, normalized)
                 sessionManager.load(profile, normalized)
             }) { Text("Aller") }
         }
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp)
-        ) {
-            OutlinedButton(onClick = { session.goBack() }) { Text("‹ Retour") }
-            OutlinedButton(onClick = { session.goForward() }) { Text("Avancer ›") }
-            OutlinedButton(onClick = { session.reload() }) { Text("Actualiser") }
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onBack) { Text("Tableau") }
-        }
         AndroidView(
-            modifier = Modifier.fillMaxSize().weight(1f).padding(top = 6.dp),
+            modifier = Modifier.fillMaxSize().weight(1f),
             factory = { viewContext ->
-                org.mozilla.geckoview.GeckoView(viewContext).also { view ->
-                    view.setSession(session)
-                }
+                org.mozilla.geckoview.GeckoView(viewContext).also { it.setSession(session) }
             },
             update = { view ->
                 if (view.getSession() !== session) {
@@ -777,10 +916,7 @@ private fun BrowserScreen(
                     view.setSession(session)
                 }
             },
-            onRelease = { view ->
-                // Detach the view, but keep the profile's GeckoSession alive in the manager.
-                view.releaseSession()
-            }
+            onRelease = { view -> view.releaseSession() }
         )
     }
 }

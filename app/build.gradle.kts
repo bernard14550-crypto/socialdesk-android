@@ -13,7 +13,7 @@ android {
         minSdk = 24
         targetSdk = 35
         versionCode = 4
-        versionName = "2.0.0-geckoview"
+        versionName = "2.1.0-isolated-scripts"
     }
 
     compileOptions {
@@ -32,6 +32,7 @@ android {
 
 dependencies {
     implementation("org.mozilla.geckoview:geckoview:140.0.20250707120347")
+    implementation("org.mozilla:rhino:1.7.15")
     implementation(platform("androidx.compose:compose-bom:2024.12.01"))
     implementation("androidx.activity:activity-compose:1.10.0")
     implementation("androidx.core:core-ktx:1.15.0")

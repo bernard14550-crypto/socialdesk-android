@@ -66,6 +66,18 @@ class SocialDeskService : Service() {
         }
 
         when (action) {
+            ACTION_SET_BUBBLES -> {
+                enterForeground()
+                isRunning = true
+                val visible = intent.getBooleanExtra(EXTRA_BUBBLES_VISIBLE, true)
+                getSharedPreferences(PREFS_RUNTIME, MODE_PRIVATE).edit().putBoolean(KEY_BUBBLES_VISIBLE, visible).apply()
+                if (visible) startedProfiles().forEach { showFloatingBubble(it) }
+                else {
+                    floatingBubbles.values.forEach { it.hide() }
+                    floatingBubbles.clear()
+                    refreshHandler.removeCallbacks(refreshBubbles)
+                }
+            }
             ACTION_OPEN_TASK -> {
                 enterForeground()
                 isRunning = true
@@ -164,7 +176,8 @@ class SocialDeskService : Service() {
     }
 
     private fun showFloatingBubble(profileId: String) {
-        if (!android.provider.Settings.canDrawOverlays(this)) return
+        val visible = getSharedPreferences(PREFS_RUNTIME, MODE_PRIVATE).getBoolean(KEY_BUBBLES_VISIBLE, true)
+        if (!visible || !android.provider.Settings.canDrawOverlays(this)) return
         val bubble = floatingBubbles.getOrPut(profileId) {
             FloatingProgressBubble(
                 this,
@@ -301,12 +314,15 @@ class SocialDeskService : Service() {
         const val ACTION_RESUME_PROFILE = "com.socialdesk.android.action.RESUME_PROFILE"
         const val ACTION_OPEN_TASK = "com.socialdesk.android.action.OPEN_TASK"
         const val ACTION_NEXT_TASK = "com.socialdesk.android.action.NEXT_TASK"
+        const val ACTION_SET_BUBBLES = "com.socialdesk.android.action.SET_BUBBLES"
         const val EXTRA_PROFILE_ID = "profile_id"
         const val EXTRA_TASK_ID = "task_id"
+        const val EXTRA_BUBBLES_VISIBLE = "bubbles_visible"
         private const val CHANNEL_ID = "socialdesk_background"
         private const val NOTIFICATION_ID = 7401
         private const val PREFS_RUNTIME = "socialdesk_runtime"
         private const val KEY_STARTED_PROFILES = "started_profiles"
+        private const val KEY_BUBBLES_VISIBLE = "bubbles_visible"
 
         @Volatile
         var isRunning: Boolean = false
@@ -361,6 +377,10 @@ class SocialDeskService : Service() {
                     .setAction(ACTION_RESUME_PROFILE)
                     .putExtra(EXTRA_PROFILE_ID, profileId)
             )
+        }
+
+        fun setBubblesVisible(context: Context, visible: Boolean) {
+            startCommand(context, Intent(context, SocialDeskService::class.java).setAction(ACTION_SET_BUBBLES).putExtra(EXTRA_BUBBLES_VISIBLE, visible))
         }
 
         fun stop(context: Context) {
