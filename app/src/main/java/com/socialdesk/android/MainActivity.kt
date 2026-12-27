@@ -55,6 +55,9 @@ import com.socialdesk.android.data.ProfileRepository
 import com.socialdesk.android.data.SocialProfile
 import com.socialdesk.android.tasks.ProfileTaskCoordinator
 import com.socialdesk.android.tasks.ProfileWorkState
+import com.socialdesk.android.tasks.PrSocialTask
+import com.socialdesk.android.tasks.TaskQueueRepository
+import com.socialdesk.android.tasks.TaskStatus
 import org.mozilla.geckoview.GeckoSession
 
 class MainActivity : ComponentActivity() {
@@ -89,6 +92,9 @@ private fun SocialDeskApp(
 ) {
     val context = LocalContext.current
     val taskCoordinator = remember { ProfileTaskCoordinator(context) }
+    val taskQueue = remember { TaskQueueRepository(context) }
+    var tasks by remember { mutableStateOf(taskQueue.getAll()) }
+    var taskDraft by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(repository.ensureTenProfiles()) }
     var selectedId by remember { mutableStateOf(profiles.first().id) }
     var screen by remember { mutableStateOf(DeskScreen.DASHBOARD) }
@@ -140,6 +146,20 @@ private fun SocialDeskApp(
                     profiles = profiles,
                     sessionManager = sessionManager,
                     taskCoordinator = taskCoordinator,
+                    tasks = tasks,
+                    taskDraft = taskDraft,
+                    onTaskDraftChange = { taskDraft = it },
+                    onImportTasks = {
+                        taskQueue.addFromText(taskDraft)
+                        taskQueue.assignQueued(profiles.map { it.id })
+                        tasks = taskQueue.getAll()
+                        taskDraft = ""
+                        taskCoordinator.log("Tâches analysées et distribuées aux profils disponibles.")
+                    },
+                    onTaskStatus = { taskId, status ->
+                        taskQueue.updateStatus(taskId, status)
+                        tasks = taskQueue.getAll()
+                    },
                     serviceRunning = serviceRunning,
                     onStart = {
                         SocialDeskService.start(context)
@@ -211,6 +231,11 @@ private fun DashboardScreen(
     profiles: List<SocialProfile>,
     sessionManager: GeckoSessionManager,
     taskCoordinator: ProfileTaskCoordinator,
+    tasks: List<PrSocialTask>,
+    taskDraft: String,
+    onTaskDraftChange: (String) -> Unit,
+    onImportTasks: () -> Unit,
+    onTaskStatus: (String, TaskStatus) -> Unit,
     serviceRunning: Boolean,
     onStart: () -> Unit,
     onStop: () -> Unit,
@@ -285,6 +310,16 @@ private fun DashboardScreen(
         }
 
         item {
+            TaskInboxCard(
+                tasks = tasks,
+                draft = taskDraft,
+                onDraftChange = onTaskDraftChange,
+                onImport = onImportTasks,
+                onTaskStatus = onTaskStatus
+            )
+        }
+
+        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("TES PROFILS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 Spacer(Modifier.weight(1f))
@@ -324,6 +359,108 @@ private fun DashboardScreen(
                 }
             }
             Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun TaskInboxCard(
+    tasks: List<PrSocialTask>,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onImport: () -> Unit,
+    onTaskStatus: (String, TaskStatus) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("BOÎTE DE TÂCHES PR.SOCIAL", fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+            Text(
+                "Colle les consignes copiées depuis PR.SOCIAL. Le moteur les analyse et les répartit entre b1 et b10.",
+                color = Color(0xFF9BA8C3),
+                fontSize = 11.sp
+            )
+            OutlinedTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 6,
+                label = { Text("Une consigne par ligne") },
+                placeholder = { Text("Ex. Voir cette publication https://www.instagram.com/p/...") }
+            )
+            Button(
+                onClick = onImport,
+                enabled = draft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7566F5))
+            ) { Text("Analyser et répartir les tâches") }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("FILE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${tasks.size} tâche(s)", color = Color(0xFF38C8D8), fontSize = 11.sp)
+            }
+            if (tasks.isEmpty()) {
+                Text("Aucune tâche importée.", color = Color(0xFF9BA8C3), fontSize = 12.sp)
+            } else {
+                tasks.takeLast(12).reversed().forEach { task ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(task.kind, color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
+                            }
+                            Text(task.title, fontSize = 12.sp, maxLines = 3)
+                            Text(
+                                task.status.name.replace("_", " "),
+                                color = when (task.status) {
+                                    TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
+                                    TaskStatus.FAILED -> Color(0xFFFF8585)
+                                    else -> Color(0xFFFFC36A)
+                                },
+                                fontSize = 10.sp
+                            )
+                            if (task.targetUrl != null) {
+                                Text(task.targetUrl, color = Color(0xFF9BA8C3), fontSize = 9.sp, maxLines = 1)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (task.status == TaskStatus.REVIEW_REQUIRED || task.status == TaskStatus.QUEUED) {
+                                    OutlinedButton(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.IN_PROGRESS) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Prendre en charge", fontSize = 10.sp) }
+                                }
+                                if (task.status == TaskStatus.IN_PROGRESS) {
+                                    Button(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.COMPLETED) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF248A6A))
+                                    ) { Text("Marquer terminée", fontSize = 10.sp) }
+                                }
+                                if (task.status != TaskStatus.COMPLETED) {
+                                    TextButton(onClick = { onTaskStatus(task.id, TaskStatus.SKIPPED) }) {
+                                        Text("Ignorer", fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "L'attribution est automatique. L'exécution des interactions Instagram et leur validation restent manuelles.",
+                color = Color(0xFF9BA8C3),
+                fontSize = 10.sp
+            )
         }
     }
 }
