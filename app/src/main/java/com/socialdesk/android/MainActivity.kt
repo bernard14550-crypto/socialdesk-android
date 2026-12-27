@@ -496,9 +496,14 @@ private fun TaskInboxCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("BOÎTE DE TÂCHES PR.SOCIAL", fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
             Text(
-                "Colle les consignes copiées depuis PR.SOCIAL. Le moteur les analyse et les répartit entre b1 et b10.",
+                "Colle les consignes copiées depuis PR.SOCIAL. SocialDesk extrait le type, le lien, le compte cible et la récompense, puis les répartit dans les files des profils.",
                 color = Color(0xFF9BA8C3),
                 fontSize = 11.sp
+            )
+            Text(
+                "Les plafonds horaires et la disponibilité des tâches sont fixés par PR.SOCIAL. L'application ne les contourne pas et ne réalise pas les actions à ta place.",
+                color = Color(0xFFFFC36A),
+                fontSize = 10.sp
             )
             OutlinedTextField(
                 value = draft,
