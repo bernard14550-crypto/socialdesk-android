@@ -37,18 +37,15 @@ class FloatingProgressBubble(
     private var toggleView: TextView? = null
     private var openView: TextView? = null
     private var badgeView: TextView? = null
+    private var dragStart: FloatArray? = null
+    private var dragMoved = false
 
     fun show(isPaused: Boolean) {
         paused = isPaused
         if (root == null) {
             val view = buildView()
             root = view
-            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-            } else {
-                @Suppress("DEPRECATION")
-                WindowManager.LayoutParams.TYPE_PHONE
-            }
+            val type = overlayWindowType()
             val density = context.resources.displayMetrics.density
             val profileIndex = profileId.removePrefix("b").toIntOrNull()?.coerceIn(1, 10) ?: 1
             val params = WindowManager.LayoutParams(
@@ -143,7 +140,7 @@ class FloatingProgressBubble(
         }
 
         panel.addView(badgeView, LinearLayout.LayoutParams(
-            if (expanded) LayoutParams.MATCH_PARENT else dp(58),
+            if (expanded) LinearLayout.LayoutParams.MATCH_PARENT else dp(58),
             if (expanded) dp(36) else dp(58)
         ))
         panel.addView(countView)
@@ -158,7 +155,7 @@ class FloatingProgressBubble(
         val view = root ?: return false
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                view.setTag(ViewTags.START, floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat()))
+                dragStart = floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat())\n                dragMoved = false
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
@@ -169,7 +166,7 @@ class FloatingProgressBubble(
                     params.x = (start[2] - dx).toInt()
                     params.y = (start[3] + dy).toInt()
                     runCatching { windowManager.updateViewLayout(view, params) }
-                    view.setTag(ViewTags.MOVED, true)
+                    dragMoved = true
                 }
                 return true
             }
@@ -222,13 +219,12 @@ class FloatingProgressBubble(
     private fun dp(value: Int): Int =
         (value * context.resources.displayMetrics.density).toInt()
 
-    private object LayoutParams {
-        const val MATCH_PARENT = -1
-    }
-
-    private object ViewTags {
-        const val START = 0x7f0b0a01
-        const val MOVED = 0x7f0b0a02
-    }
+    @Suppress("DEPRECATION")
+    private fun overlayWindowType(): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+        } else {
+            WindowManager.LayoutParams.TYPE_PHONE
+        }
 
 }
