@@ -60,6 +60,19 @@ class SocialDeskService : Service() {
             return START_NOT_STICKY
         }
 
+        if (action == ACTION_OPEN_TASK) {
+            val profileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: return START_NOT_STICKY
+            val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
+            openTaskForProfile(profileId, taskId)
+            return START_STICKY
+        }
+
+        if (action == ACTION_NEXT_TASK) {
+            val profileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: return START_NOT_STICKY
+            openNextTaskForProfile(profileId)
+            return START_STICKY
+        }
+
         if (action == ACTION_PAUSE_PROFILE || action == ACTION_RESUME_PROFILE) {
             activeProfileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: activeProfileId
             val paused = action == ACTION_PAUSE_PROFILE
@@ -110,6 +123,33 @@ class SocialDeskService : Service() {
         }
         taskCoordinator.log("${profile.name} lancé manuellement. Une seule session est chargée par lancement.")
         return START_STICKY
+    }
+
+    private fun openTaskForProfile(profileId: String, taskId: String) {
+        val task = taskQueue.getAll().firstOrNull {
+            it.id == taskId && it.assignedProfileId == profileId
+        } ?: return
+        activeProfileId = profileId
+        taskQueue.updateStatus(task.id, com.socialdesk.android.tasks.TaskStatus.IN_PROGRESS,
+            "Page ouverte par le moteur de navigation ; action finale à confirmer manuellement.")
+        val profile = profileRepository.getProfiles().firstOrNull { it.id == profileId } ?: return
+        task.targetUrl?.let { url -> sessionManager.load(profile, url) }
+        taskCoordinator.setState(profileId, ProfileWorkState.SESSION_OPEN)
+        floatingBubble?.refresh(profileId, false)
+        taskCoordinator.log(profileId + " : tâche ouverte — " + task.title)
+    }
+
+    private fun openNextTaskForProfile(profileId: String) {
+        val next = taskQueue.getAll().firstOrNull {
+            it.assignedProfileId == profileId &&
+                (it.status == com.socialdesk.android.tasks.TaskStatus.REVIEW_REQUIRED ||
+                 it.status == com.socialdesk.android.tasks.TaskStatus.ASSIGNED)
+        }
+        if (next == null) {
+            taskCoordinator.log(profileId + " : aucune autre tâche en attente.")
+            return
+        }
+        openTaskForProfile(profileId, next.id)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
@@ -166,7 +206,10 @@ class SocialDeskService : Service() {
         const val ACTION_START_PROFILE = "com.socialdesk.android.action.START_PROFILE"
         const val ACTION_PAUSE_PROFILE = "com.socialdesk.android.action.PAUSE_PROFILE"
         const val ACTION_RESUME_PROFILE = "com.socialdesk.android.action.RESUME_PROFILE"
+        const val ACTION_OPEN_TASK = "com.socialdesk.android.action.OPEN_TASK"
+        const val ACTION_NEXT_TASK = "com.socialdesk.android.action.NEXT_TASK"
         const val EXTRA_PROFILE_ID = "profile_id"
+        const val EXTRA_TASK_ID = "task_id"
         private const val CHANNEL_ID = "socialdesk_background"
         private const val NOTIFICATION_ID = 7401
 
@@ -182,6 +225,22 @@ class SocialDeskService : Service() {
             } else {
                 context.startService(intent)
             }
+        }
+
+        fun openTask(context: Context, profileId: String, taskId: String) {
+            val intent = Intent(context, SocialDeskService::class.java)
+                .setAction(ACTION_OPEN_TASK)
+                .putExtra(EXTRA_PROFILE_ID, profileId)
+                .putExtra(EXTRA_TASK_ID, taskId)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) context.startForegroundService(intent)
+            else context.startService(intent)
+        }
+
+        fun advanceToNextTask(context: Context, profileId: String) {
+            val intent = Intent(context, SocialDeskService::class.java)
+                .setAction(ACTION_NEXT_TASK)
+                .putExtra(EXTRA_PROFILE_ID, profileId)
+            context.startService(intent)
         }
 
         fun pauseProfile(context: Context, profileId: String) {
