@@ -79,9 +79,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             SocialDeskApp(
                 repository = ProfileRepository(applicationContext),
-                sessionManager = GeckoSessionManager.get(applicationContext)
+                sessionManager = GeckoSessionManager.get(applicationContext),
+                initialProfileId = intent.getStringExtra(SocialDeskService.EXTRA_PROFILE_ID)
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 }
 
@@ -91,7 +98,8 @@ private enum class DeskScreen { DASHBOARD, BROWSER }
 @Composable
 private fun SocialDeskApp(
     repository: ProfileRepository,
-    sessionManager: GeckoSessionManager
+    sessionManager: GeckoSessionManager,
+    initialProfileId: String? = null
 ) {
     val context = LocalContext.current
     val taskCoordinator = remember { ProfileTaskCoordinator(context) }
@@ -99,8 +107,12 @@ private fun SocialDeskApp(
     var tasks by remember { mutableStateOf(taskQueue.getAll()) }
     var taskDraft by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(repository.ensureTenProfiles()) }
-    var selectedId by remember { mutableStateOf(profiles.first().id) }
-    var screen by remember { mutableStateOf(DeskScreen.DASHBOARD) }
+    val startProfileId = initialProfileId?.takeIf { id -> profiles.any { it.id == id } }
+        ?: profiles.first().id
+    var selectedId by remember { mutableStateOf(startProfileId) }
+    var screen by remember { mutableStateOf(
+        if (initialProfileId != null) DeskScreen.BROWSER else DeskScreen.DASHBOARD
+    ) }
     var serviceRunning by remember { mutableStateOf(SocialDeskService.isRunning) }
     var profileStates by remember { mutableStateOf(profiles.associate { it.id to taskCoordinator.getState(it.id) }) }
     var availableMoney by remember { mutableStateOf(context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE).getString("available_money", "0.00") ?: "0.00") }
@@ -304,16 +316,49 @@ private fun DashboardScreen(
         }
 
         item {
-            val completedTotal = tasks.count { it.status == TaskStatus.COMPLETED }
+            val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED }
+            val completedTotal = completedTasks.size
+            val queuedTotal = tasks.count {
+                it.status == TaskStatus.QUEUED || it.status == TaskStatus.ASSIGNED ||
+                    it.status == TaskStatus.REVIEW_REQUIRED
+            }
+            val inProgressTotal = tasks.count { it.status == TaskStatus.IN_PROGRESS }
+            val verificationTotal = tasks.count { it.status == TaskStatus.AWAITING_VERIFICATION }
+            val activeProfiles = profileStates.count { it.value == ProfileWorkState.SESSION_OPEN }
+            val earnedUsd = completedTasks.sumOf { it.rewardUsd }
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("PROFILS ACTIFS", activeProfiles.toString(), "sur 10", Modifier.weight(1f))
+                        MetricCard("TÂCHES VALIDÉES", completedTotal.toString(), "confirmation PR.SOCIAL", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("À TRAITER", queuedTotal.toString(), "dans les files", Modifier.weight(1f))
+                        MetricCard("EN COURS", inProgressTotal.toString(), "action utilisateur", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("EN VÉRIFICATION", verificationTotal.toString(), "en attente PR.SOCIAL", Modifier.weight(1f))
                         MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
-                        MetricCard("TÂCHES FAITES", completedTotal.toString(), "tous profils", Modifier.weight(1f))
+                    }
+                    Surface(
+                        color = Color(0xFF102C2B),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("RÉCOMPENSES VALIDÉES", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "$" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
+                                color = Color(0xFF5FE0B0), fontSize = 22.sp, fontWeight = FontWeight.Black
+                            )
+                            Text("Somme des récompenses importées pour les tâches confirmées. Ce n'est pas le solde du portefeuille.",
+                                color = Color(0xFF9BA8C3), fontSize = 10.sp)
+                        }
                     }
                     Text("ARGENT DISPONIBLE", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
@@ -321,10 +366,10 @@ private fun DashboardScreen(
                         onValueChange = onMoneyChange,
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Solde disponible (modifiable)") },
+                        label = { Text("Solde disponible (saisie manuelle)") },
                         placeholder = { Text("0.00") }
                     )
-                    Text("Solde saisi manuellement · à connecter à PR.SOCIAL pour une synchronisation réelle.",
+                    Text("La synchronisation du portefeuille PR.SOCIAL n'est pas encore connectée.",
                         color = Color(0xFF9BA8C3), fontSize = 10.sp)
                 }
             }
@@ -355,14 +400,22 @@ private fun DashboardScreen(
         items(profiles, key = { it.id }) { profile ->
             val state = profileStates[profile.id] ?: taskCoordinator.getState(profile.id)
             val isOpen = sessionManager.isOpen(profile.id)
-            val completedCount = tasks.count {
-                it.assignedProfileId == profile.id && it.status == TaskStatus.COMPLETED
+            val profileTasks = tasks.filter { it.assignedProfileId == profile.id }
+            val completedCount = profileTasks.count { it.status == TaskStatus.COMPLETED }
+            val waitingCount = profileTasks.count { it.status == TaskStatus.AWAITING_VERIFICATION }
+            val pendingCount = profileTasks.count {
+                it.status == TaskStatus.REVIEW_REQUIRED || it.status == TaskStatus.ASSIGNED ||
+                    it.status == TaskStatus.QUEUED
             }
+            val earned = profileTasks.filter { it.status == TaskStatus.COMPLETED }.sumOf { it.rewardUsd }
             ProfileCard(
                 profile = profile,
                 isOpen = isOpen,
                 state = state,
                 completedCount = completedCount,
+                pendingCount = pendingCount,
+                waitingCount = waitingCount,
+                earnedUsd = earned,
                 onOpen = { onOpen(profile) },
                 onTogglePause = { onToggleProfile(profile) },
                 onClear = { onClear(profile) }
@@ -523,6 +576,9 @@ private fun ProfileCard(
     isOpen: Boolean,
     state: ProfileWorkState,
     completedCount: Int,
+    pendingCount: Int,
+    waitingCount: Int,
+    earnedUsd: Double,
     onOpen: () -> Unit,
     onTogglePause: () -> Unit,
     onClear: () -> Unit
@@ -549,7 +605,15 @@ private fun ProfileCard(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Text("$completedCount tâche(s) terminée(s)", color = Color(0xFF5FE0B0), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("$completedCount validées", color = Color(0xFF5FE0B0), fontSize = 11.sp)
+                Text("$pendingCount à faire", color = Color(0xFFFFC36A), fontSize = 11.sp)
+                Text("$waitingCount à vérifier", color = Color(0xFFB8AEFF), fontSize = 11.sp)
+            }
+            Text(
+                "Récompenses validées : $" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
+                color = Color(0xFF5FE0B0), fontSize = 11.sp
+            )
             Text(profile.lastUrl, color = Color(0xFF9BA8C3), fontSize = 11.sp, maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
