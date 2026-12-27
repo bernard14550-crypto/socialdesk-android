@@ -61,6 +61,13 @@ class SocialDeskService : Service() {
         }
 
         if (action == ACTION_OPEN_TASK) {
+            val notification = buildNotification()
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+            } else {
+                startForeground(NOTIFICATION_ID, notification)
+            }
+            isRunning = true
             val profileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: return START_NOT_STICKY
             val taskId = intent.getStringExtra(EXTRA_TASK_ID) ?: return START_NOT_STICKY
             openTaskForProfile(profileId, taskId)
