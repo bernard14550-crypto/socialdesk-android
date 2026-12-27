@@ -170,15 +170,20 @@ private fun SocialDeskApp(
                     },
                     onTaskStatus = { taskId, status ->
                         val task = tasks.firstOrNull { it.id == taskId }
-                        taskQueue.updateStatus(taskId, status)
-                        tasks = taskQueue.getAll()
                         val profileId = task?.assignedProfileId
-                        if (profileId != null && status == TaskStatus.IN_PROGRESS) {
-                            SocialDeskService.openTask(context, profileId, taskId)
-                            selectedId = profileId
-                            screen = DeskScreen.BROWSER
-                        } else if (profileId != null && status == TaskStatus.COMPLETED) {
-                            SocialDeskService.advanceToNextTask(context, profileId)
+                        if (status == TaskStatus.IN_PROGRESS && profileId != null &&
+                            profileStates[profileId] == ProfileWorkState.PAUSED) {
+                            taskCoordinator.log(profileId + " est en pause ; reprends le profil avant de traiter cette tâche.")
+                        } else {
+                            taskQueue.updateStatus(taskId, status)
+                            tasks = taskQueue.getAll()
+                            if (profileId != null && status == TaskStatus.IN_PROGRESS) {
+                                SocialDeskService.openTask(context, profileId, taskId)
+                                selectedId = profileId
+                                screen = DeskScreen.BROWSER
+                            } else if (profileId != null && status == TaskStatus.COMPLETED) {
+                                SocialDeskService.advanceToNextTask(context, profileId)
+                            }
                         }
                     },
                     onOpen = { profile ->
