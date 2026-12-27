@@ -147,6 +147,13 @@ private fun SocialDeskApp(
                     sessionManager = sessionManager,
                     taskCoordinator = taskCoordinator,
                     tasks = tasks,
+                    profileStates = profileStates,
+                    availableMoney = availableMoney,
+                    onMoneyChange = { value ->
+                        availableMoney = value
+                        context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("available_money", value).apply()
+                    },
                     taskDraft = taskDraft,
                     onTaskDraftChange = { taskDraft = it },
                     onImportTasks = {
@@ -175,10 +182,30 @@ private fun SocialDeskApp(
                     },
                     onOpen = { profile ->
                         selectedId = profile.id
-                        if (!sessionManager.isOpen(profile.id)) {
-                            sessionManager.load(profile, profile.lastUrl)
+                        if (!Settings.canDrawOverlays(context)) {
+                            context.startActivity(Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + context.packageName)
+                            ))
+                        } else {
+                            SocialDeskService.start(context, profile.id)
+                            serviceRunning = true
                         }
+                        if (!sessionManager.isOpen(profile.id)) sessionManager.load(profile, profile.lastUrl)
                         screen = DeskScreen.BROWSER
+                        profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
+                    },
+                    onToggleProfile = { profile ->
+                        val paused = profileStates[profile.id] == ProfileWorkState.PAUSED
+                        if (paused) {
+                            SocialDeskService.resumeProfile(context, profile.id)
+                            taskCoordinator.setState(profile.id, ProfileWorkState.SESSION_OPEN)
+                            profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
+                        } else {
+                            SocialDeskService.pauseProfile(context, profile.id)
+                            taskCoordinator.setState(profile.id, ProfileWorkState.PAUSED)
+                            profileStates = profileStates + (profile.id to ProfileWorkState.PAUSED)
+                        }
                     },
                     onClear = { clearTarget = it }
                 )
