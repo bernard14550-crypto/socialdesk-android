@@ -111,7 +111,7 @@ class SocialDeskService : Service() {
                 sessionManager.load(profile, profile.lastUrl)
                 taskCoordinator.setState(profile.id, ProfileWorkState.SESSION_OPEN)
                 showFloatingBubble(profile.id)
-                taskCoordinator.log("\${profile.name} lancé. Le navigateur reste unique à l'écran ; ce profil continue en session arrière-plan.")
+                taskCoordinator.log("${profile.name} lancé. Le navigateur reste unique à l'écran ; ce profil continue en session arrière-plan.")
             }
 
             else -> {
@@ -144,7 +144,7 @@ class SocialDeskService : Service() {
         taskCoordinator.setState(profileId, ProfileWorkState.SESSION_OPEN)
         task.targetUrl?.let { sessionManager.load(profile, it) }
         showFloatingBubble(profileId)
-        taskCoordinator.log("$profileId : tâche ouverte — \${task.title}")
+        taskCoordinator.log("$profileId : tâche ouverte — ${task.title}")
     }
 
     private fun openNextTaskForProfile(profileId: String) {
