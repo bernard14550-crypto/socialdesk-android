@@ -155,7 +155,8 @@ class FloatingProgressBubble(
         val view = root ?: return false
         when (event.action) {
             MotionEvent.ACTION_DOWN -> {
-                dragStart = floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat())\n                dragMoved = false
+                dragStart = floatArrayOf(event.rawX, event.rawY, params.x.toFloat(), params.y.toFloat())
+                dragMoved = false
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
