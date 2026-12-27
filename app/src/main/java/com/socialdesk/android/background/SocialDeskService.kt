@@ -79,6 +79,7 @@ class SocialDeskService : Service() {
             taskCoordinator.setState(activeProfileId,
                 if (paused) ProfileWorkState.PAUSED else ProfileWorkState.SESSION_OPEN)
             floatingBubble?.refresh(activeProfileId, paused)
+            if (!paused) openNextTaskForProfile(activeProfileId)
             return START_STICKY
         }
 
@@ -126,6 +127,10 @@ class SocialDeskService : Service() {
     }
 
     private fun openTaskForProfile(profileId: String, taskId: String) {
+        if (taskCoordinator.getState(profileId) == ProfileWorkState.PAUSED) {
+            taskCoordinator.log(profileId + " : tâche en attente, profil en pause.")
+            return
+        }
         val task = taskQueue.getAll().firstOrNull {
             it.id == taskId && it.assignedProfileId == profileId
         } ?: return
@@ -140,6 +145,7 @@ class SocialDeskService : Service() {
     }
 
     private fun openNextTaskForProfile(profileId: String) {
+        if (taskCoordinator.getState(profileId) == ProfileWorkState.PAUSED) return
         val next = taskQueue.getAll().firstOrNull {
             it.assignedProfileId == profileId &&
                 (it.status == com.socialdesk.android.tasks.TaskStatus.REVIEW_REQUIRED ||
