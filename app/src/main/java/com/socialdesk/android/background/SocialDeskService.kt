@@ -109,26 +109,7 @@ class SocialDeskService : Service() {
         taskCoordinator.setState(profile.id, ProfileWorkState.OPENING)
         sessionManager.load(profile, profile.lastUrl)
         taskCoordinator.setState(profile.id, ProfileWorkState.SESSION_OPEN)
-        if (android.provider.Settings.canDrawOverlays(this)) {
-            floatingBubble?.hide()
-            floatingBubble = FloatingProgressBubble(
-                this,
-                onToggle = {
-                    val paused = taskCoordinator.getState(activeProfileId) == ProfileWorkState.PAUSED
-                    val next = if (paused) ACTION_RESUME_PROFILE else ACTION_PAUSE_PROFILE
-                    startService(Intent(this, SocialDeskService::class.java)
-                        .setAction(next).putExtra(EXTRA_PROFILE_ID, activeProfileId))
-                },
-                onOpen = {
-                    val open = Intent(this, MainActivity::class.java)
-                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-                        .putExtra(EXTRA_PROFILE_ID, activeProfileId)
-                    startActivity(open)
-                }
-            ).also { it.show(profile.id, false) }
-            refreshHandler.removeCallbacks(refreshBubble)
-            refreshHandler.post(refreshBubble)
-        }
+        showFloatingBubble(profile.id)
         taskCoordinator.log("${profile.name} lancé manuellement. Une seule session est chargée par lancement.")
         return START_STICKY
     }
@@ -146,6 +127,7 @@ class SocialDeskService : Service() {
             "Page ouverte par le moteur de navigation ; action finale à confirmer manuellement.")
         val profile = profileRepository.getProfiles().firstOrNull { it.id == profileId } ?: return
         task.targetUrl?.let { url -> sessionManager.load(profile, url) }
+        showFloatingBubble(profileId)
         taskCoordinator.setState(profileId, ProfileWorkState.SESSION_OPEN)
         floatingBubble?.refresh(profileId, false)
         taskCoordinator.log(profileId + " : tâche ouverte — " + task.title)
@@ -163,6 +145,29 @@ class SocialDeskService : Service() {
             return
         }
         openTaskForProfile(profileId, next.id)
+    }
+
+    private fun showFloatingBubble(profileId: String) {
+        if (!android.provider.Settings.canDrawOverlays(this)) return
+        activeProfileId = profileId
+        floatingBubble?.hide()
+        floatingBubble = FloatingProgressBubble(
+            this,
+            onToggle = {
+                val paused = taskCoordinator.getState(activeProfileId) == ProfileWorkState.PAUSED
+                val next = if (paused) ACTION_RESUME_PROFILE else ACTION_PAUSE_PROFILE
+                startService(Intent(this, SocialDeskService::class.java)
+                    .setAction(next).putExtra(EXTRA_PROFILE_ID, activeProfileId))
+            },
+            onOpen = {
+                val open = Intent(this, MainActivity::class.java)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                    .putExtra(EXTRA_PROFILE_ID, activeProfileId)
+                startActivity(open)
+            }
+        ).also { it.show(profileId, taskCoordinator.getState(profileId) == ProfileWorkState.PAUSED) }
+        refreshHandler.removeCallbacks(refreshBubble)
+        refreshHandler.post(refreshBubble)
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
