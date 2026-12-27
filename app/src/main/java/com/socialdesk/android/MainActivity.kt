@@ -263,7 +263,11 @@ private fun SocialDeskApp(
                             profile = selectedProfile,
                             repository = repository,
                             sessionManager = sessionManager,
-                            onBack = { screen = DeskScreen.DASHBOARD }
+                            onBack = {
+                                tasks = taskQueue.getAll()
+                                profileStates = profiles.associate { it.id to taskCoordinator.getState(it.id) }
+                                screen = DeskScreen.DASHBOARD
+                            }
                         )
                     }
                 }
