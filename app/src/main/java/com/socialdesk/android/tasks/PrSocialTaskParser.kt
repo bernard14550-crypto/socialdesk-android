@@ -5,22 +5,27 @@ import java.util.Locale
 import java.util.UUID
 
 /**
- * Parses task descriptions and Instagram target links.
- * This class only reads and classifies task metadata; it never performs Instagram actions.
+ * Parses task text copied by the user from PR.SOCIAL.
+ * It only extracts task metadata; it never performs Instagram interactions.
  */
 object PrSocialTaskParser {
-    private val instagramHost = Regex("""(^|\.)instagram\.com$""", RegexOption.IGNORE_CASE)
+    private val instagramHost = Regex("""(^|\\.)instagram\\.com$""", RegexOption.IGNORE_CASE)
     private val proofPattern = Regex(
         """(capture d'écran|screenshot|joindre.*preuve|ajouter.*capture|preuve visuelle|upload.*proof)""",
         RegexOption.IGNORE_CASE
     )
+    private val handlePattern = Regex("""@[A-Za-z0-9._]{1,30}""")
+    private val rewardPattern = Regex("""\\$\\s*(\\d+(?:[.,]\\d{1,6})?)""")
 
     fun parse(description: String): PrSocialTask? {
-        val text = description.trim().replace(Regex("""\s+"""), " ")
+        val text = description.trim().replace(Regex("""\\s+"""), " ")
         if (text.isBlank()) return null
 
         val kind = classify(text) ?: "OTHER"
         val target = extractInstagramUrl(text)
+        val targetLabel = handlePattern.find(text)?.value
+        val reward = rewardPattern.find(text)?.groupValues?.getOrNull(1)
+            ?.replace(',', '.')?.toDoubleOrNull() ?: 0.0
         val now = System.currentTimeMillis()
 
         return PrSocialTask(
@@ -32,7 +37,9 @@ object PrSocialTaskParser {
             status = TaskStatus.QUEUED,
             requiresProof = proofPattern.containsMatchIn(text),
             createdAt = now,
-            updatedAt = now
+            updatedAt = now,
+            targetLabel = targetLabel,
+            rewardUsd = reward
         )
     }
 
@@ -44,19 +51,19 @@ object PrSocialTaskParser {
     fun classify(text: String): String? {
         val t = text.lowercase(Locale.ROOT)
         return when {
-            Regex("""\b(comment|comments|commenter|commentaire|commentaires)\b""").containsMatchIn(t) -> "COMMENT"
-            Regex("""\b(repost|reposter|republication|repartager)\b""").containsMatchIn(t) -> "REPOST"
-            Regex("""\b(enregistrer|sauvegarder|save)\b""").containsMatchIn(t) -> "SAVE"
-            Regex("""\b(story|stories)\b""").containsMatchIn(t) -> "STORY"
-            Regex("""\b(like|likes|j'aime|aimer|aimez)\b""").containsMatchIn(t) -> "LIKE"
-            Regex("""\b(vue|vues|view|views|regarder|voir|watch)\b""").containsMatchIn(t) -> "VIEW"
-            Regex("""\b(abonnement|abonnements|s'abonner|abonner|suivre|follow)\b""").containsMatchIn(t) -> "FOLLOW"
+            Regex("""\\b(comment|comments|commenter|commentaire|commentaires)\\b""").containsMatchIn(t) -> "COMMENT"
+            Regex("""\\b(repost|reposter|republication|repartager)\\b""").containsMatchIn(t) -> "REPOST"
+            Regex("""\\b(enregistrer|sauvegarder|save)\\b""").containsMatchIn(t) -> "SAVE"
+            Regex("""\\b(story|stories)\\b""").containsMatchIn(t) -> "STORY"
+            Regex("""\\b(like|likes|j'aime|aimer|aimez)\\b""").containsMatchIn(t) -> "LIKE"
+            Regex("""\\b(vue|vues|view|views|regarder|voir|watch)\\b""").containsMatchIn(t) -> "VIEW"
+            Regex("""\\b(abonnement|abonnements|s'abonner|abonner|suivre|follow)\\b""").containsMatchIn(t) -> "FOLLOW"
             else -> null
         }
     }
 
     fun extractInstagramUrl(text: String): String? {
-        val candidate = Regex("""https?://[^\s<>"']+""", RegexOption.IGNORE_CASE)
+        val candidate = Regex("""https?://[^\\s<>"']+""", RegexOption.IGNORE_CASE)
             .findAll(text)
             .map { it.value.trimEnd('.', ',', ';', ')', ']', '}') }
             .firstOrNull { raw ->
