@@ -184,6 +184,7 @@ private fun SocialDeskBrowserApp() {
                 }
             } else {
                 DashboardScreen(
+                    modifier = Modifier.padding(padding),
                     profiles = profiles.map { ProfileUiModel(it.id, it.name, it.id == selectedId) },
                     newProfileName = newName,
                     onNewProfileNameChange = { newName = it },
@@ -248,7 +249,7 @@ private fun SocialDeskBrowserApp() {
                     },
                     statusMessage = status
                 )
-            } }
+            }
         }
     }
 
