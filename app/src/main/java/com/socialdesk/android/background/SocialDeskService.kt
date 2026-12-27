@@ -10,6 +10,8 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import androidx.core.app.NotificationCompat
 import com.socialdesk.android.MainActivity
 import com.socialdesk.android.R
@@ -26,6 +28,14 @@ class SocialDeskService : Service() {
     private lateinit var taskQueue: TaskQueueRepository
     private var floatingBubble: FloatingProgressBubble? = null
     private var activeProfileId: String = "b1"
+    private val refreshHandler = Handler(Looper.getMainLooper())
+    private val refreshBubble = object : Runnable {
+        override fun run() {
+            val paused = taskCoordinator.getState(activeProfileId) == ProfileWorkState.PAUSED
+            floatingBubble?.refresh(activeProfileId, paused)
+            if (isRunning) refreshHandler.postDelayed(this, 1500L)
+        }
+    }
 
     override fun onCreate() {
         super.onCreate()
@@ -95,6 +105,8 @@ class SocialDeskService : Service() {
                     startActivity(open)
                 }
             ).also { it.show(profile.id, false) }
+            refreshHandler.removeCallbacks(refreshBubble)
+            refreshHandler.post(refreshBubble)
         }
         taskCoordinator.log("${profile.name} lancé manuellement. Une seule session est chargée par lancement.")
         return START_STICKY
@@ -103,6 +115,7 @@ class SocialDeskService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        refreshHandler.removeCallbacks(refreshBubble)
         floatingBubble?.hide()
         floatingBubble = null
         isRunning = false
