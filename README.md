@@ -11,6 +11,8 @@ Android browser built with Kotlin, Jetpack Compose and Mozilla GeckoView.
 - Persistent context storage between normal app restarts.
 - Per-profile context data clearing.
 - GeckoView tracking protection enabled.
+- Per-profile manual task progress UI.
+- Optional foreground notification while manual progress tracking is active.
 - GitHub Actions debug APK build.
 
 ## Storage isolation
@@ -22,6 +24,7 @@ This does not claim every internal cache, history database, download, or browser
 - Browser fingerprint spoofing or identity rotation to bypass platform restrictions.
 - Automated social actions.
 - Per-profile proxy routing; GeckoView runtime networking must be separately validated before promising proxy isolation.
+- A system-wide floating overlay; the current progress bubble is displayed inside the app.
 
 ## Build
 GitHub Actions runs :app:assembleDebug and uploads the Bot-by-Sylvain-debug-apk artifact.
