@@ -24,7 +24,7 @@ No fingerprint spoofing, identity rotation, or hardware identity emulation is ad
 
 ## Session and Android lifecycle limits
 
-Opening ten GeckoSessions does not guarantee that ten hidden pages will continuously execute JavaScript. Android may throttle or suspend background pages, and memory pressure can terminate renderer processes. The foreground service is user-started and uses the Android `dataSync` foreground-service type; Android 15+ applies a time budget to this type. The app must not promise indefinite background execution. Ten simultaneously loaded pages can use substantial RAM on an 8 GB phone; validate on the target device and reduce the number of loaded pages if the system becomes unstable.
+Opening ten GeckoSessions does not guarantee that ten hidden pages will continuously execute JavaScript. Android may throttle or suspend background pages, and memory pressure can terminate renderer processes. The foreground service is user-started and declares Android's `specialUse` type for browser-session management, with a manifest subtype explaining this use. Android may still throttle or terminate background work, and distribution through Google Play requires review/approval of this special-use declaration. The app must not promise indefinite background execution. Ten simultaneously loaded pages can use substantial RAM on an 8 GB phone; validate on the target device and reduce the number of loaded pages if the system becomes unstable.
 
 The current service manages browser sessions and their visible state. It does not automate likes, follows, comments, reposts, or other artificial engagement actions.
 
