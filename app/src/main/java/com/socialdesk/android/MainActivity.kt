@@ -338,13 +338,18 @@ private fun DashboardScreen(
         }
 
         items(profiles, key = { it.id }) { profile ->
-            val state = taskCoordinator.getState(profile.id)
+            val state = profileStates[profile.id] ?: taskCoordinator.getState(profile.id)
             val isOpen = sessionManager.isOpen(profile.id)
+            val completedCount = tasks.count {
+                it.assignedProfileId == profile.id && it.status == TaskStatus.COMPLETED
+            }
             ProfileCard(
                 profile = profile,
                 isOpen = isOpen,
                 state = state,
+                completedCount = completedCount,
                 onOpen = { onOpen(profile) },
+                onTogglePause = { onToggleProfile(profile) },
                 onClear = { onClear(profile) }
             )
         }
@@ -495,7 +500,9 @@ private fun ProfileCard(
     profile: SocialProfile,
     isOpen: Boolean,
     state: ProfileWorkState,
+    completedCount: Int,
     onOpen: () -> Unit,
+    onTogglePause: () -> Unit,
     onClear: () -> Unit
 ) {
     Card(
@@ -520,15 +527,19 @@ private fun ProfileCard(
                     fontWeight = FontWeight.Bold
                 )
             }
+            Text("$completedCount tâche(s) terminée(s)", color = Color(0xFF5FE0B0), fontSize = 12.sp)
             Text(profile.lastUrl, color = Color(0xFF9BA8C3), fontSize = 11.sp, maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(
                     onClick = onOpen,
                     modifier = Modifier.weight(1f),
                     colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7566F5))
-                ) { Text("Ouvrir") }
-                OutlinedButton(onClick = onClear) { Text("Effacer données") }
+                ) { Text("Lancer le profil") }
+                OutlinedButton(onClick = onTogglePause) {
+                    Text(if (state == ProfileWorkState.PAUSED) "▶ Play" else "Ⅱ Pause")
+                }
             }
+            OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text("Effacer données") }
         }
     }
 }
