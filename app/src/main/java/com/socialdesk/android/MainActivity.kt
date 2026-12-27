@@ -1,264 +1,229 @@
 package com.socialdesk.android
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.content.Intent
+import android.net.Uri
+import android.provider.Settings
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.*
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
-import org.mozilla.geckoview.GeckoRuntime
+import androidx.core.content.ContextCompat
+import com.socialdesk.android.background.SocialDeskService
+import com.socialdesk.android.browser.GeckoRuntimeHolder
+import com.socialdesk.android.browser.GeckoSessionManager
+import com.socialdesk.android.data.ProfileRepository
+import com.socialdesk.android.data.SocialProfile
+import com.socialdesk.android.tasks.ProfileTaskCoordinator
+import com.socialdesk.android.tasks.ProfileWorkState
+import com.socialdesk.android.tasks.PrSocialTask
+import com.socialdesk.android.tasks.TaskQueueRepository
+import com.socialdesk.android.tasks.TaskStatus
 import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoSessionSettings
-import org.mozilla.geckoview.GeckoView
-import java.util.UUID
-
-private data class SocialProfile(val id: String, val name: String)
-
-private object GeckoRuntimeHolder {
-    @Volatile private var instance: GeckoRuntime? = null
-
-    fun get(context: android.content.Context): GeckoRuntime =
-        instance ?: synchronized(this) {
-            instance ?: run {
-                // GeckoRuntime settings are process-wide in GeckoView. Enable the
-                // engine's supported fingerprinting defenses before creating it.
-                val runtimeSettings = org.mozilla.geckoview.GeckoRuntimeSettings.Builder()
-                    .build()
-                    .apply {
-                        setFingerprintingProtection(true)
-                        setFingerprintingProtectionPrivateBrowsing(true)
-                        setFdlibmMathEnabled(true)
-                    }
-
-                GeckoRuntime.create(context.applicationContext, runtimeSettings)
-                    .also { instance = it }
-            }
-        }
-}
 
 class MainActivity : ComponentActivity() {
+    private val notificationPermissionLauncher =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        setContent { SocialDeskBrowserApp() }
+        if (Build.VERSION.SDK_INT >= 33 &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+
+        setContent {
+            SocialDeskApp(
+                repository = ProfileRepository(applicationContext),
+                sessionManager = GeckoSessionManager.get(applicationContext)
+            )
+        }
     }
 }
+
+private enum class DeskScreen { DASHBOARD, BROWSER }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun SocialDeskBrowserApp() {
+private fun SocialDeskApp(
+    repository: ProfileRepository,
+    sessionManager: GeckoSessionManager
+) {
     val context = LocalContext.current
-    val prefs = remember {
-        context.getSharedPreferences("socialdesk_profiles", android.content.Context.MODE_PRIVATE)
-    }
-    val runtime = remember { GeckoRuntimeHolder.get(context) }
+    val taskCoordinator = remember { ProfileTaskCoordinator(context) }
+    val taskQueue = remember { TaskQueueRepository(context) }
+    var tasks by remember { mutableStateOf(taskQueue.getAll()) }
+    var taskDraft by remember { mutableStateOf("") }
+    var profiles by remember { mutableStateOf(repository.ensureTenProfiles()) }
+    var selectedId by remember { mutableStateOf(profiles.first().id) }
+    var screen by remember { mutableStateOf(DeskScreen.DASHBOARD) }
+    var serviceRunning by remember { mutableStateOf(SocialDeskService.isRunning) }
+    var profileStates by remember { mutableStateOf(profiles.associate { it.id to taskCoordinator.getState(it.id) }) }
+    var availableMoney by remember { mutableStateOf(context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE).getString("available_money", "0.00") ?: "0.00") }
+    var clearTarget by remember { mutableStateOf<SocialProfile?>(null) }
 
-    fun readProfiles(): List<SocialProfile> {
-        val ids = prefs.getStringSet("profile_ids", emptySet())?.toList().orEmpty()
-        return ids.mapNotNull { id ->
-            prefs.getString("profile_name_$id", null)?.let { SocialProfile(id, it) }
-        }.sortedBy { it.name.lowercase() }
-    }
+    val selectedProfile = profiles.firstOrNull { it.id == selectedId }
 
-    var profiles by remember {
-        mutableStateOf(readProfiles().ifEmpty {
-            val first = SocialProfile("sd_" + UUID.randomUUID().toString(), "Profil 1")
-            prefs.edit().putStringSet("profile_ids", setOf(first.id))
-                .putString("profile_name_" + first.id, first.name).apply()
-            listOf(first)
-        })
-    }
-    var selectedId by remember { mutableStateOf(profiles.firstOrNull()?.id) }
-    var browserVisible by remember { mutableStateOf(false) }
-    var newName by remember { mutableStateOf("") }
-    var address by remember { mutableStateOf("https://www.mozilla.org/") }
-    var status by remember { mutableStateOf("Prêt") }
-    var renameTarget by remember { mutableStateOf<SocialProfile?>(null) }
-    var renameValue by remember { mutableStateOf("") }
-    var sessionGeneration by remember { mutableIntStateOf(0) }
-    var activeSession by remember { mutableStateOf<GeckoSession?>(null) }
-    var activeView by remember { mutableStateOf<GeckoView?>(null) }
-
-    fun saveProfiles(updated: List<SocialProfile>) {
-        profiles = updated
-        prefs.edit().putStringSet("profile_ids", updated.map { it.id }.toSet()).apply()
-        if (selectedId !in updated.map { it.id }) {
-            selectedId = updated.firstOrNull()?.id
-            browserVisible = false
-        }
-    }
-
-    val selected = profiles.firstOrNull { it.id == selectedId }
-
-    MaterialTheme(colorScheme = darkColorScheme()) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Color(0xFF8B7CFF),
+            secondary = Color(0xFF38C8D8),
+            background = Color(0xFF090D18),
+            surface = Color(0xFF141B2B),
+            surfaceVariant = Color(0xFF202A3D),
+            onBackground = Color(0xFFF4F6FF),
+            onSurface = Color(0xFFF4F6FF)
+        )
+    ) {
         Scaffold(
             topBar = {
                 TopAppBar(
                     title = {
-                        Text(if (browserVisible && selected != null)
-                            "SocialDesk Browser · " + selected.name
-                        else "SocialDesk Browser")
+                        Column {
+                            Text("SOCIALDESK", fontWeight = FontWeight.Black, letterSpacing = 1.5.sp)
+                            Text(
+                                if (screen == DeskScreen.BROWSER && selectedProfile != null)
+                                    "NAVIGATEUR · ${selectedProfile.name}"
+                                else "MULTI-PROFILE CONTROL CENTER",
+                                fontSize = 10.sp,
+                                color = MaterialTheme.colorScheme.secondary,
+                                letterSpacing = 1.sp
+                            )
+                        }
                     },
                     navigationIcon = {
-                        if (browserVisible) TextButton(onClick = { browserVisible = false }) {
-                            Text("Profils")
+                        if (screen == DeskScreen.BROWSER) {
+                            TextButton(onClick = { screen = DeskScreen.DASHBOARD }) {
+                                Text("‹ Profils")
+                            }
                         }
                     }
                 )
             }
         ) { padding ->
-            if (browserVisible && selected != null) {
-                val profileId = selected.id
-                val session = remember(profileId, sessionGeneration) {
-                    val settings = GeckoSessionSettings.Builder()
-                        .contextId(profileId)
-                        .usePrivateMode(false)
-                        .useTrackingProtection(true)
-                        .build()
-                    GeckoSession(settings).also {
-                        it.open(runtime)
-                        activeSession = it
-                    }
-                }
-
-                Column(Modifier.fillMaxSize().padding(padding)) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = { address = it },
-                        label = { Text("Adresse web") },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        singleLine = true
-                    )
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Button(onClick = {
-                            val value = address.trim()
-                            val normalized = if (value.startsWith("https://", true) ||
-                                value.startsWith("http://", true)) value else "https://" + value
-                            address = normalized
-                            session.loadUri(normalized)
-                        }) { Text("Aller") }
-                        OutlinedButton(onClick = { session.goBack() }) { Text("←") }
-                        OutlinedButton(onClick = { session.goForward() }) { Text("→") }
-                        OutlinedButton(onClick = { session.reload() }) { Text("↻") }
-                    }
-                    key(profileId, sessionGeneration) {
-                        AndroidView(
-                            modifier = Modifier.fillMaxSize().weight(1f),
-                            factory = { ctx ->
-                                GeckoView(ctx).also { view ->
-                                    view.setSession(session)
-                                    activeView = view
-                                    session.loadUri(address)
-                                }
-                            },
-                            update = { view ->
-                                if (view.getSession() !== session) {
-                                    view.releaseSession()
-                                    view.setSession(session)
-                                }
-                                activeView = view
-                            },
-                            onRelease = { view ->
-                                view.releaseSession()
-                                session.close()
-                                if (activeView === view) activeView = null
-                                if (activeSession === session) activeSession = null
-                            }
-                        )
-                    }
-                }
-            } else {
-                LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
-                    item {
-                        Text("Gestion des profils", style = MaterialTheme.typography.headlineSmall)
-                        Text("Un seul panneau GeckoView visible à la fois. Les profils utilisent des contextes de stockage distincts.")
-                    }
-                    item {
-                        OutlinedTextField(
-                            value = newName,
-                            onValueChange = { newName = it },
-                            label = { Text("Nom du nouveau profil") },
-                            modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
-                        )
-                        Button(onClick = {
-                            val name = newName.trim()
-                            if (name.isNotEmpty() && profiles.none { it.name.equals(name, true) }) {
-                                val profile = SocialProfile("sd_" + UUID.randomUUID().toString(), name)
-                                prefs.edit().putString("profile_name_" + profile.id, profile.name).apply()
-                                saveProfiles(profiles + profile)
-                                selectedId = profile.id
-                                newName = ""
-                                status = "Profil créé."
-                            } else status = "Choisis un nom non vide et différent."
-                        }) { Text("Ajouter un profil") }
-                    }
-                    item { Text(status, style = MaterialTheme.typography.bodySmall) }
-                    items(profiles, key = { it.id }) { profile ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                                    if (profile.id == selectedId) Text("Sélectionné", color = MaterialTheme.colorScheme.primary)
-                                }
-                                Text("ID local : " + profile.id.take(15) + "…", style = MaterialTheme.typography.bodySmall)
-                                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                    Button(onClick = {
-                                        selectedId = profile.id
-                                        address = "https://www.mozilla.org/"
-                                        browserVisible = true
-                                    }) { Text("Ouvrir") }
-                                    OutlinedButton(onClick = {
-                                        renameTarget = profile
-                                        renameValue = profile.name
-                                    }) { Text("Renommer") }
-                                    TextButton(onClick = {
-                                        if (selectedId == profile.id) {
-                                            activeView?.releaseSession()
-                                            activeSession?.close()
-                                            activeView = null
-                                            activeSession = null
-                                            browserVisible = false
-                                        }
-                                        runtime.storageController.clearDataForSessionContext(profile.id)
-                                        prefs.edit().remove("profile_name_" + profile.id).apply()
-                                        saveProfiles(profiles.filterNot { it.id == profile.id })
-                                        status = "Profil et données de contexte supprimés."
-                                    }) { Text("Supprimer") }
-                                }
-                                OutlinedButton(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    onClick = {
-                                        if (selectedId == profile.id) {
-                                            activeView?.releaseSession()
-                                            activeSession?.close()
-                                            activeView = null
-                                            activeSession = null
-                                            sessionGeneration++
-                                        }
-                                        runtime.storageController.clearDataForSessionContext(profile.id)
-                                        status = "Données du contexte effacées. Le profil conserve son nom et son identifiant."
-                                    }
-                                ) { Text("Effacer les données du profil") }
+            when (screen) {
+                DeskScreen.DASHBOARD -> DashboardScreen(
+                    modifier = Modifier.padding(padding),
+                    profiles = profiles,
+                    sessionManager = sessionManager,
+                    taskCoordinator = taskCoordinator,
+                    tasks = tasks,
+                    profileStates = profileStates,
+                    availableMoney = availableMoney,
+                    onMoneyChange = { value ->
+                        availableMoney = value
+                        context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE)
+                            .edit().putString("available_money", value).apply()
+                    },
+                    taskDraft = taskDraft,
+                    onTaskDraftChange = { taskDraft = it },
+                    onImportTasks = {
+                        taskQueue.addFromText(taskDraft)
+                        taskQueue.assignQueued(profiles.map { it.id })
+                        tasks = taskQueue.getAll()
+                        taskDraft = ""
+                        taskCoordinator.log("Tâches analysées et distribuées aux profils disponibles.")
+                    },
+                    onTaskStatus = { taskId, status ->
+                        val task = tasks.firstOrNull { it.id == taskId }
+                        val profileId = task?.assignedProfileId
+                        if (status == TaskStatus.IN_PROGRESS && profileId != null &&
+                            profileStates[profileId] == ProfileWorkState.PAUSED) {
+                            taskCoordinator.log(profileId + " est en pause ; reprends le profil avant de traiter cette tâche.")
+                        } else {
+                            taskQueue.updateStatus(taskId, status)
+                            tasks = taskQueue.getAll()
+                            if (profileId != null && status == TaskStatus.IN_PROGRESS) {
+                                SocialDeskService.openTask(context, profileId, taskId)
+                                selectedId = profileId
+                                screen = DeskScreen.BROWSER
+                            } else if (profileId != null && status == TaskStatus.COMPLETED) {
+                                SocialDeskService.advanceToNextTask(context, profileId)
                             }
                         }
-                    }
-                    item {
-                        Text(
-                            "Protection anti-empreinte GeckoView activée pour tous les profils (Canvas/API ciblées et normalisation de certaines opérations JavaScript par le moteur). Chaque profil possède un contextId distinct pour isoler ses données de site. GeckoView 140 ne fournit pas d'API publique pour attribuer une empreinte matérielle arbitraire et différente à chaque session : les caractéristiques communes de l'appareil et du moteur peuvent donc rester visibles.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.secondary
+                    },
+                    onOpen = { profile ->
+                        if (!Settings.canDrawOverlays(context)) {
+                            context.startActivity(Intent(
+                                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                                Uri.parse("package:" + context.packageName)
+                            ))
+                        } else {
+                            selectedId = profile.id
+                            SocialDeskService.start(context, profile.id)
+                            serviceRunning = true
+                            if (!sessionManager.isOpen(profile.id)) sessionManager.load(profile, profile.lastUrl)
+                            screen = DeskScreen.BROWSER
+                            profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
+                        }
+                    },
+                    onToggleProfile = { profile ->
+                        val paused = profileStates[profile.id] == ProfileWorkState.PAUSED
+                        if (paused) {
+                            SocialDeskService.resumeProfile(context, profile.id)
+                            taskCoordinator.setState(profile.id, ProfileWorkState.SESSION_OPEN)
+                            profileStates = profileStates + (profile.id to ProfileWorkState.SESSION_OPEN)
+                        } else {
+                            SocialDeskService.pauseProfile(context, profile.id)
+                            taskCoordinator.setState(profile.id, ProfileWorkState.PAUSED)
+                            profileStates = profileStates + (profile.id to ProfileWorkState.PAUSED)
+                        }
+                    },
+                    onClear = { clearTarget = it }
+                )
+
+                DeskScreen.BROWSER -> {
+                    if (selectedProfile != null) {
+                        BrowserScreen(
+                            modifier = Modifier.padding(padding),
+                            profile = selectedProfile,
+                            repository = repository,
+                            sessionManager = sessionManager,
+                            onBack = { screen = DeskScreen.DASHBOARD }
                         )
                     }
                 }
@@ -266,29 +231,381 @@ private fun SocialDeskBrowserApp() {
         }
     }
 
-    if (renameTarget != null) {
+    if (clearTarget != null) {
+        val target = clearTarget
         AlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = { Text("Renommer le profil") },
+            onDismissRequest = { clearTarget = null },
+            title = { Text("Effacer les données de ${target?.name} ?") },
             text = {
-                OutlinedTextField(value = renameValue, onValueChange = { renameValue = it },
-                    singleLine = true, label = { Text("Nouveau nom") })
+                Text("Les cookies et données de site de ce profil seront effacés. Cette opération ne peut pas être annulée.")
             },
             confirmButton = {
                 TextButton(onClick = {
-                    val target = renameTarget
-                    val name = renameValue.trim()
-                    if (target != null && name.isNotEmpty() &&
-                        profiles.none { it.id != target.id && it.name.equals(name, true) }) {
-                        prefs.edit().putString("profile_name_" + target.id, name).apply()
-                        saveProfiles(profiles.map { if (it.id == target.id) it.copy(name = name) else it })
-                        status = "Profil renommé."
-                    } else status = "Nom invalide ou déjà utilisé."
-                    renameTarget = null
-                }) { Text("Enregistrer") }
+                    if (target != null) {
+                        sessionManager.closeProfile(target.id)
+                        GeckoRuntimeHolder.get(context).storageController
+                            .clearDataForSessionContext(target.id)
+                        taskCoordinator.setState(target.id, ProfileWorkState.READY)
+                        profiles = repository.getProfiles()
+                    }
+                    clearTarget = null
+                }) { Text("Effacer") }
             },
             dismissButton = {
-                TextButton(onClick = { renameTarget = null }) { Text("Annuler") }
+                TextButton(onClick = { clearTarget = null }) { Text("Annuler") }
+            }
+        )
+    }
+}
+
+@Composable
+private fun DashboardScreen(
+    modifier: Modifier,
+    profiles: List<SocialProfile>,
+    sessionManager: GeckoSessionManager,
+    taskCoordinator: ProfileTaskCoordinator,
+    tasks: List<PrSocialTask>,
+    profileStates: Map<String, ProfileWorkState>,
+    availableMoney: String,
+    onMoneyChange: (String) -> Unit,
+    taskDraft: String,
+    onTaskDraftChange: (String) -> Unit,
+    onImportTasks: () -> Unit,
+    onTaskStatus: (String, TaskStatus) -> Unit,
+    onOpen: (SocialProfile) -> Unit,
+    onToggleProfile: (SocialProfile) -> Unit,
+    onClear: (SocialProfile) -> Unit
+) {
+    LazyColumn(
+        modifier = modifier.fillMaxSize().background(Color(0xFF090D18)).padding(horizontal = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item {
+            Column(Modifier.padding(top = 18.dp)) {
+                Text("Centre de contrôle", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "Dix espaces de navigation indépendants. Un seul navigateur affiché.",
+                    color = Color(0xFF9BA8C3),
+                    fontSize = 13.sp
+                )
+            }
+        }
+
+        item {
+            val completedTotal = tasks.count { it.status == TaskStatus.COMPLETED }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
+                        MetricCard("TÂCHES FAITES", completedTotal.toString(), "tous profils", Modifier.weight(1f))
+                    }
+                    Text("ARGENT DISPONIBLE", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = availableMoney,
+                        onValueChange = onMoneyChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Solde disponible (modifiable)") },
+                        placeholder = { Text("0.00") }
+                    )
+                    Text("Solde saisi manuellement · à connecter à PR.SOCIAL pour une synchronisation réelle.",
+                        color = Color(0xFF9BA8C3), fontSize = 10.sp)
+                }
+            }
+        }
+
+        item {
+            Text("Lance chaque profil individuellement depuis sa carte. La bulle flottante suit le profil lancé.", color = Color(0xFF9BA8C3), fontSize = 11.sp)
+        }
+
+        item {
+            TaskInboxCard(
+                tasks = tasks,
+                draft = taskDraft,
+                onDraftChange = onTaskDraftChange,
+                onImport = onImportTasks,
+                onTaskStatus = onTaskStatus
+            )
+        }
+
+        item {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("TES PROFILS", fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${profiles.size}/10", color = Color(0xFF38C8D8), fontSize = 12.sp)
+            }
+        }
+
+        items(profiles, key = { it.id }) { profile ->
+            val state = profileStates[profile.id] ?: taskCoordinator.getState(profile.id)
+            val isOpen = sessionManager.isOpen(profile.id)
+            val completedCount = tasks.count {
+                it.assignedProfileId == profile.id && it.status == TaskStatus.COMPLETED
+            }
+            ProfileCard(
+                profile = profile,
+                isOpen = isOpen,
+                state = state,
+                completedCount = completedCount,
+                onOpen = { onOpen(profile) },
+                onTogglePause = { onToggleProfile(profile) },
+                onClear = { onClear(profile) }
+            )
+        }
+
+        item {
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                shape = RoundedCornerShape(16.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp)) {
+                    Text("Journal récent", fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.height(8.dp))
+                    val logs = taskCoordinator.getLogs().take(5)
+                    if (logs.isEmpty()) {
+                        Text("Aucune activité enregistrée.", color = Color(0xFF9BA8C3), fontSize = 12.sp)
+                    } else {
+                        logs.forEach {
+                            Text(it.substringAfter("·").trim(), color = Color(0xFFB8C3D8), fontSize = 11.sp)
+                        }
+                    }
+                }
+            }
+            Spacer(Modifier.height(20.dp))
+        }
+    }
+}
+
+
+@Composable
+private fun TaskInboxCard(
+    tasks: List<PrSocialTask>,
+    draft: String,
+    onDraftChange: (String) -> Unit,
+    onImport: () -> Unit,
+    onTaskStatus: (String, TaskStatus) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier.fillMaxWidth()
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("BOÎTE DE TÂCHES PR.SOCIAL", fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
+            Text(
+                "Colle les consignes copiées depuis PR.SOCIAL. Le moteur les analyse et les répartit entre b1 et b10.",
+                color = Color(0xFF9BA8C3),
+                fontSize = 11.sp
+            )
+            OutlinedTextField(
+                value = draft,
+                onValueChange = onDraftChange,
+                modifier = Modifier.fillMaxWidth(),
+                minLines = 3,
+                maxLines = 6,
+                label = { Text("Une consigne par ligne") },
+                placeholder = { Text("Ex. Voir cette publication https://www.instagram.com/p/...") }
+            )
+            Button(
+                onClick = onImport,
+                enabled = draft.isNotBlank(),
+                modifier = Modifier.fillMaxWidth(),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7566F5))
+            ) { Text("Analyser et répartir les tâches") }
+
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("FILE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                Spacer(Modifier.weight(1f))
+                Text("${tasks.size} tâche(s)", color = Color(0xFF38C8D8), fontSize = 11.sp)
+            }
+            if (tasks.isEmpty()) {
+                Text("Aucune tâche importée.", color = Color(0xFF9BA8C3), fontSize = 12.sp)
+            } else {
+                tasks.takeLast(12).reversed().forEach { task ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF101827)),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(task.kind, color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                                Spacer(Modifier.weight(1f))
+                                Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
+                            }
+                            Text(task.title, fontSize = 12.sp, maxLines = 3)
+                            Text(
+                                task.status.name.replace("_", " "),
+                                color = when (task.status) {
+                                    TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
+                                    TaskStatus.FAILED -> Color(0xFFFF8585)
+                                    else -> Color(0xFFFFC36A)
+                                },
+                                fontSize = 10.sp
+                            )
+                            if (task.targetUrl != null) {
+                                Text(task.targetUrl, color = Color(0xFF9BA8C3), fontSize = 9.sp, maxLines = 1)
+                            }
+                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                if (task.status == TaskStatus.REVIEW_REQUIRED || task.status == TaskStatus.QUEUED) {
+                                    OutlinedButton(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.IN_PROGRESS) },
+                                        modifier = Modifier.weight(1f)
+                                    ) { Text("Prendre en charge", fontSize = 10.sp) }
+                                }
+                                if (task.status == TaskStatus.IN_PROGRESS) {
+                                    Button(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.COMPLETED) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF248A6A))
+                                    ) { Text("Marquer terminée", fontSize = 10.sp) }
+                                }
+                                if (task.status != TaskStatus.COMPLETED) {
+                                    TextButton(onClick = { onTaskStatus(task.id, TaskStatus.SKIPPED) }) {
+                                        Text("Ignorer", fontSize = 10.sp)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            Text(
+                "L'attribution est automatique. L'exécution des interactions Instagram et leur validation restent manuelles.",
+                color = Color(0xFF9BA8C3),
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
+private fun MetricCard(label: String, value: String, detail: String, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier,
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+        shape = RoundedCornerShape(16.dp)
+    ) {
+        Column(Modifier.padding(12.dp)) {
+            Text(label, color = Color(0xFF9BA8C3), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text(value, fontSize = 23.sp, fontWeight = FontWeight.Black)
+            Text(detail, color = Color(0xFF38C8D8), fontSize = 10.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileCard(
+    profile: SocialProfile,
+    isOpen: Boolean,
+    state: ProfileWorkState,
+    completedCount: Int,
+    onOpen: () -> Unit,
+    onTogglePause: () -> Unit,
+    onClear: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF141B2B)),
+        shape = RoundedCornerShape(18.dp)
+    ) {
+        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Surface(
+                    color = Color(0xFF29264D),
+                    shape = RoundedCornerShape(11.dp)
+                ) {
+                    Text(profile.name.uppercase(), Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        color = Color(0xFFB8AEFF), fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (isOpen) "SESSION OUVERTE" else state.name,
+                    color = if (isOpen) Color(0xFF5FE0B0) else Color(0xFF9BA8C3),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+            Text("$completedCount tâche(s) terminée(s)", color = Color(0xFF5FE0B0), fontSize = 12.sp)
+            Text(profile.lastUrl, color = Color(0xFF9BA8C3), fontSize = 11.sp, maxLines = 1)
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onOpen,
+                    modifier = Modifier.weight(1f),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7566F5))
+                ) { Text("Lancer le profil") }
+                OutlinedButton(onClick = onTogglePause) {
+                    Text(if (state == ProfileWorkState.PAUSED) "▶ Play" else "Ⅱ Pause")
+                }
+            }
+            OutlinedButton(onClick = onClear, modifier = Modifier.fillMaxWidth()) { Text("Effacer données") }
+        }
+    }
+}
+
+@Composable
+private fun BrowserScreen(
+    modifier: Modifier,
+    profile: SocialProfile,
+    repository: ProfileRepository,
+    sessionManager: GeckoSessionManager,
+    onBack: () -> Unit
+) {
+    val session: GeckoSession = remember(profile.id) { sessionManager.getOrCreate(profile) }
+    var address by remember(profile.id) { mutableStateOf(profile.lastUrl) }
+
+    Column(modifier.fillMaxSize().background(Color(0xFF090D18))) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 6.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            OutlinedTextField(
+                value = address,
+                onValueChange = { address = it },
+                modifier = Modifier.weight(1f),
+                singleLine = true,
+                label = { Text("Adresse · ${profile.name}") }
+            )
+            Button(onClick = {
+                val raw = address.trim()
+                val normalized = if (raw.startsWith("https://", true) || raw.startsWith("http://", true))
+                    raw else "https://$raw"
+                address = normalized
+                repository.saveLastUrl(profile.id, normalized)
+                sessionManager.load(profile, normalized)
+            }) { Text("Aller") }
+        }
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            OutlinedButton(onClick = { session.goBack() }) { Text("‹ Retour") }
+            OutlinedButton(onClick = { session.goForward() }) { Text("Avancer ›") }
+            OutlinedButton(onClick = { session.reload() }) { Text("Actualiser") }
+            Spacer(Modifier.weight(1f))
+            TextButton(onClick = onBack) { Text("Tableau") }
+        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize().weight(1f).padding(top = 6.dp),
+            factory = { viewContext ->
+                org.mozilla.geckoview.GeckoView(viewContext).also { view ->
+                    view.setSession(session)
+                }
+            },
+            update = { view ->
+                if (view.getSession() !== session) {
+                    view.releaseSession()
+                    view.setSession(session)
+                }
+            },
+            onRelease = { view ->
+                // Detach the view, but keep the profile's GeckoSession alive in the manager.
+                view.releaseSession()
             }
         )
     }
