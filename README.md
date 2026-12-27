@@ -44,7 +44,9 @@ This does not claim every internal cache, history database, download, or browser
 - Task metadata is stored locally (up to 500 entries) with status, proof-required flag, target URL, and timestamps.
 - Queued task metadata is assigned round-robin to b1–b10 when the user imports tasks.
 - Dashboard exposes the task inbox, profile assignment, and manual status transitions (review required, in progress, completed, skipped).
-- The foreground service tracks the manually launched profile and refreshes the floating progress overlay; it does not execute Instagram engagement actions.
+- The foreground service runs a per-profile navigation queue: choosing “Prendre en charge” opens that task's target URL in the selected profile, and confirming it as completed advances to the next queued task for that same profile.
+- The runner pauses when the profile is paused and resumes its pending queue when Play is pressed. Only one profile is shown in the visible GeckoView panel at a time.
+- The runner does not click Instagram controls, submit forms, or execute engagement actions; the user performs and confirms those actions.
 - Play/Pause changes the profile's manual workflow state; it does not suspend the GeckoView page or perform automated interactions.
 - Task text is currently supplied by pasting instructions copied from the PR.SOCIAL task page. Live authenticated PR.SOCIAL DOM/API ingestion is not yet connected because the repository does not define a supported task API contract.
 - Instagram follow/like/comment/repost/save actions are not automated. The user remains in control of platform interactions and completion confirmation.
