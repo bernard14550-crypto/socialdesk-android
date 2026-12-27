@@ -2,6 +2,7 @@ package com.socialdesk.android.background
 
 import android.content.Context
 import android.graphics.PixelFormat
+import android.os.Build
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
@@ -35,7 +36,11 @@ class FloatingProgressBubble(
         if (root == null) {
             val view = buildView()
             root = view
-            val type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            val type = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+            } else {
+                WindowManager.LayoutParams.TYPE_PHONE
+            }
             val density = context.resources.displayMetrics.density
             val profileIndex = profileId.removePrefix("b").toIntOrNull()?.coerceIn(1, 10) ?: 1
             val params = WindowManager.LayoutParams(
