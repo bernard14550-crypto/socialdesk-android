@@ -10,7 +10,9 @@ data class PrSocialTask(
     val requiresProof: Boolean,
     val createdAt: Long,
     val updatedAt: Long,
-    val note: String = ""
+    val note: String = "",
+    val targetLabel: String? = null,
+    val rewardUsd: Double = 0.0
 )
 
 enum class TaskStatus {
@@ -18,6 +20,7 @@ enum class TaskStatus {
     ASSIGNED,
     REVIEW_REQUIRED,
     IN_PROGRESS,
+    AWAITING_VERIFICATION,
     COMPLETED,
     SKIPPED,
     FAILED

@@ -92,6 +92,8 @@ class TaskQueueRepository(context: Context) {
         put("createdAt", task.createdAt)
         put("updatedAt", task.updatedAt)
         put("note", task.note)
+        put("targetLabel", task.targetLabel)
+        put("rewardUsd", task.rewardUsd)
     }
 
     private fun fromJson(json: JSONObject) = PrSocialTask(
@@ -106,7 +108,9 @@ class TaskQueueRepository(context: Context) {
         requiresProof = json.optBoolean("requiresProof"),
         createdAt = json.optLong("createdAt"),
         updatedAt = json.optLong("updatedAt"),
-        note = json.optString("note")
+        note = json.optString("note"),
+        targetLabel = json.optString("targetLabel").takeIf { it.isNotBlank() && it != "null" },
+        rewardUsd = json.optDouble("rewardUsd", 0.0)
     )
 
     companion object {

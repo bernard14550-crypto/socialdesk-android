@@ -79,9 +79,16 @@ class MainActivity : ComponentActivity() {
         setContent {
             SocialDeskApp(
                 repository = ProfileRepository(applicationContext),
-                sessionManager = GeckoSessionManager.get(applicationContext)
+                sessionManager = GeckoSessionManager.get(applicationContext),
+                initialProfileId = intent.getStringExtra(SocialDeskService.EXTRA_PROFILE_ID)
             )
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        recreate()
     }
 }
 
@@ -91,7 +98,8 @@ private enum class DeskScreen { DASHBOARD, BROWSER }
 @Composable
 private fun SocialDeskApp(
     repository: ProfileRepository,
-    sessionManager: GeckoSessionManager
+    sessionManager: GeckoSessionManager,
+    initialProfileId: String? = null
 ) {
     val context = LocalContext.current
     val taskCoordinator = remember { ProfileTaskCoordinator(context) }
@@ -99,8 +107,12 @@ private fun SocialDeskApp(
     var tasks by remember { mutableStateOf(taskQueue.getAll()) }
     var taskDraft by remember { mutableStateOf("") }
     var profiles by remember { mutableStateOf(repository.ensureTenProfiles()) }
-    var selectedId by remember { mutableStateOf(profiles.first().id) }
-    var screen by remember { mutableStateOf(DeskScreen.DASHBOARD) }
+    val startProfileId = initialProfileId?.takeIf { id -> profiles.any { it.id == id } }
+        ?: profiles.first().id
+    var selectedId by remember { mutableStateOf(startProfileId) }
+    var screen by remember { mutableStateOf(
+        if (initialProfileId != null) DeskScreen.BROWSER else DeskScreen.DASHBOARD
+    ) }
     var serviceRunning by remember { mutableStateOf(SocialDeskService.isRunning) }
     var profileStates by remember { mutableStateOf(profiles.associate { it.id to taskCoordinator.getState(it.id) }) }
     var availableMoney by remember { mutableStateOf(context.getSharedPreferences("socialdesk_dashboard", android.content.Context.MODE_PRIVATE).getString("available_money", "0.00") ?: "0.00") }
@@ -168,6 +180,18 @@ private fun SocialDeskApp(
                         taskDraft = ""
                         taskCoordinator.log("Tâches analysées et distribuées aux profils disponibles.")
                     },
+                    onOpenPlatformVerification = { profileId ->
+                        val profile = profiles.firstOrNull { it.id == profileId }
+                        if (profile != null) {
+                            val tasksUrl = "https://pr.social/tasks?net=instagram"
+                            repository.saveLastUrl(profileId, tasksUrl)
+                            SocialDeskService.start(context, profileId)
+                            sessionManager.load(profile.copy(lastUrl = tasksUrl), tasksUrl)
+                            selectedId = profileId
+                            profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
+                            screen = DeskScreen.BROWSER
+                        }
+                    },
                     onTaskStatus = { taskId, status ->
                         val task = tasks.firstOrNull { it.id == taskId }
                         val profileId = task?.assignedProfileId
@@ -175,14 +199,30 @@ private fun SocialDeskApp(
                             profileStates[profileId] == ProfileWorkState.PAUSED) {
                             taskCoordinator.log(profileId + " est en pause ; reprends le profil avant de traiter cette tâche.")
                         } else {
-                            taskQueue.updateStatus(taskId, status)
+                            val note = when (status) {
+                                TaskStatus.IN_PROGRESS ->
+                                    "Profil ouvert. Effectue l'action demandée manuellement, puis reviens sur PR.SOCIAL."
+                                TaskStatus.AWAITING_VERIFICATION ->
+                                    "Action signalée comme effectuée. Vérifie la tâche dans PR.SOCIAL ; en attente de son acceptation."
+                                TaskStatus.COMPLETED ->
+                                    "Validation PR.SOCIAL confirmée manuellement par l'utilisateur."
+                                else -> ""
+                            }
+                            taskQueue.updateStatus(taskId, status, note)
                             tasks = taskQueue.getAll()
                             if (profileId != null && status == TaskStatus.IN_PROGRESS) {
                                 SocialDeskService.openTask(context, profileId, taskId)
                                 selectedId = profileId
                                 screen = DeskScreen.BROWSER
+                                profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
                             } else if (profileId != null && status == TaskStatus.COMPLETED) {
+                                selectedId = profileId
+                                screen = DeskScreen.BROWSER
+                                profileStates = profileStates + (profileId to ProfileWorkState.SESSION_OPEN)
                                 SocialDeskService.advanceToNextTask(context, profileId)
+                            }
+                            if (status == TaskStatus.AWAITING_VERIFICATION) {
+                                taskCoordinator.log((profileId ?: "Tâche") + " : attente de la vérification PR.SOCIAL.")
                             }
                         }
                     },
@@ -223,7 +263,11 @@ private fun SocialDeskApp(
                             profile = selectedProfile,
                             repository = repository,
                             sessionManager = sessionManager,
-                            onBack = { screen = DeskScreen.DASHBOARD }
+                            onBack = {
+                                tasks = taskQueue.getAll()
+                                profileStates = profiles.associate { it.id to taskCoordinator.getState(it.id) }
+                                screen = DeskScreen.DASHBOARD
+                            }
                         )
                     }
                 }
@@ -272,6 +316,7 @@ private fun DashboardScreen(
     onTaskDraftChange: (String) -> Unit,
     onImportTasks: () -> Unit,
     onTaskStatus: (String, TaskStatus) -> Unit,
+    onOpenPlatformVerification: (String) -> Unit,
     onOpen: (SocialProfile) -> Unit,
     onToggleProfile: (SocialProfile) -> Unit,
     onClear: (SocialProfile) -> Unit
@@ -292,16 +337,64 @@ private fun DashboardScreen(
         }
 
         item {
-            val completedTotal = tasks.count { it.status == TaskStatus.COMPLETED }
+            val completedTasks = tasks.filter { it.status == TaskStatus.COMPLETED }
+            val completedTotal = completedTasks.size
+            val queuedTotal = tasks.count {
+                it.status == TaskStatus.QUEUED || it.status == TaskStatus.ASSIGNED ||
+                    it.status == TaskStatus.REVIEW_REQUIRED
+            }
+            val inProgressTotal = tasks.count { it.status == TaskStatus.IN_PROGRESS }
+            val verificationTotal = tasks.count { it.status == TaskStatus.AWAITING_VERIFICATION }
+            val activeProfiles = profileStates.count { it.value == ProfileWorkState.SESSION_OPEN }
+            val earnedUsd = completedTasks.sumOf { it.rewardUsd }
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("PROFILS ACTIFS", activeProfiles.toString(), "sur 10", Modifier.weight(1f))
+                        MetricCard("TÂCHES VALIDÉES", completedTotal.toString(), "confirmation PR.SOCIAL", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("À TRAITER", queuedTotal.toString(), "dans les files", Modifier.weight(1f))
+                        MetricCard("EN COURS", inProgressTotal.toString(), "action utilisateur", Modifier.weight(1f))
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        MetricCard("EN VÉRIFICATION", verificationTotal.toString(), "en attente PR.SOCIAL", Modifier.weight(1f))
                         MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
-                        MetricCard("TÂCHES FAITES", completedTotal.toString(), "tous profils", Modifier.weight(1f))
+                    }
+                    val progressBase = tasks.count { it.status != TaskStatus.SKIPPED && it.status != TaskStatus.FAILED }
+                    val progress = if (progressBase == 0) 0f else completedTotal.toFloat() / progressBase.toFloat()
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("AVANCEMENT GLOBAL", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFF38C8D8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = progress,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF38C8D8),
+                            trackColor = Color(0xFF293449)
+                        )
+                    }
+                    Surface(
+                        color = Color(0xFF102C2B),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(Modifier.padding(12.dp)) {
+                            Text("RÉCOMPENSES VALIDÉES", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(
+                                "$" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
+                                color = Color(0xFF5FE0B0), fontSize = 22.sp, fontWeight = FontWeight.Black
+                            )
+                            Text("Somme des récompenses importées pour les tâches confirmées. Ce n'est pas le solde du portefeuille.",
+                                color = Color(0xFF9BA8C3), fontSize = 10.sp)
+                        }
                     }
                     Text("ARGENT DISPONIBLE", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     OutlinedTextField(
@@ -309,10 +402,10 @@ private fun DashboardScreen(
                         onValueChange = onMoneyChange,
                         modifier = Modifier.fillMaxWidth(),
                         singleLine = true,
-                        label = { Text("Solde disponible (modifiable)") },
+                        label = { Text("Solde disponible (saisie manuelle)") },
                         placeholder = { Text("0.00") }
                     )
-                    Text("Solde saisi manuellement · à connecter à PR.SOCIAL pour une synchronisation réelle.",
+                    Text("La synchronisation du portefeuille PR.SOCIAL n'est pas encore connectée.",
                         color = Color(0xFF9BA8C3), fontSize = 10.sp)
                 }
             }
@@ -328,7 +421,8 @@ private fun DashboardScreen(
                 draft = taskDraft,
                 onDraftChange = onTaskDraftChange,
                 onImport = onImportTasks,
-                onTaskStatus = onTaskStatus
+                onTaskStatus = onTaskStatus,
+                onOpenPlatformVerification = onOpenPlatformVerification
             )
         }
 
@@ -343,14 +437,22 @@ private fun DashboardScreen(
         items(profiles, key = { it.id }) { profile ->
             val state = profileStates[profile.id] ?: taskCoordinator.getState(profile.id)
             val isOpen = sessionManager.isOpen(profile.id)
-            val completedCount = tasks.count {
-                it.assignedProfileId == profile.id && it.status == TaskStatus.COMPLETED
+            val profileTasks = tasks.filter { it.assignedProfileId == profile.id }
+            val completedCount = profileTasks.count { it.status == TaskStatus.COMPLETED }
+            val waitingCount = profileTasks.count { it.status == TaskStatus.AWAITING_VERIFICATION }
+            val pendingCount = profileTasks.count {
+                it.status == TaskStatus.REVIEW_REQUIRED || it.status == TaskStatus.ASSIGNED ||
+                    it.status == TaskStatus.QUEUED
             }
+            val earned = profileTasks.filter { it.status == TaskStatus.COMPLETED }.sumOf { it.rewardUsd }
             ProfileCard(
                 profile = profile,
                 isOpen = isOpen,
                 state = state,
                 completedCount = completedCount,
+                pendingCount = pendingCount,
+                waitingCount = waitingCount,
+                earnedUsd = earned,
                 onOpen = { onOpen(profile) },
                 onTogglePause = { onToggleProfile(profile) },
                 onClear = { onClear(profile) }
@@ -388,7 +490,8 @@ private fun TaskInboxCard(
     draft: String,
     onDraftChange: (String) -> Unit,
     onImport: () -> Unit,
-    onTaskStatus: (String, TaskStatus) -> Unit
+    onTaskStatus: (String, TaskStatus) -> Unit,
+    onOpenPlatformVerification: (String) -> Unit
 ) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
@@ -398,9 +501,14 @@ private fun TaskInboxCard(
         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text("BOÎTE DE TÂCHES PR.SOCIAL", fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp)
             Text(
-                "Colle les consignes copiées depuis PR.SOCIAL. Le moteur les analyse et les répartit entre b1 et b10.",
+                "Colle les consignes copiées depuis PR.SOCIAL. SocialDesk extrait le type, le lien, le compte cible et la récompense, puis les répartit dans les files des profils.",
                 color = Color(0xFF9BA8C3),
                 fontSize = 11.sp
+            )
+            Text(
+                "Les plafonds horaires et la disponibilité sont fixés par PR.SOCIAL. Utilise uniquement ton compte social authentique associé ; l'application ne contourne pas les limites et n'effectue pas les actions à ta place.",
+                color = Color(0xFFFFC36A),
+                fontSize = 10.sp
             )
             OutlinedTextField(
                 value = draft,
@@ -438,10 +546,35 @@ private fun TaskInboxCard(
                                 Text(task.assignedProfileId ?: "Non attribuée", color = Color(0xFF38C8D8), fontSize = 10.sp)
                             }
                             Text(task.title, fontSize = 12.sp, maxLines = 3)
+                            if (task.requiresProof) {
+                                Text("Preuve demandée par la tâche", color = Color(0xFFFFC36A), fontSize = 10.sp)
+                            }
+                            if (task.note.isNotBlank()) {
+                                Text(task.note, color = Color(0xFF9BA8C3), fontSize = 10.sp, maxLines = 3)
+                            }
+                            if (task.targetLabel != null) {
+                                Text(task.targetLabel, color = Color(0xFFB8AEFF), fontSize = 10.sp)
+                            }
+                            if (task.rewardUsd > 0.0) {
+                                Text(
+                                    "Récompense : $" + String.format(java.util.Locale.US, "%.4f", task.rewardUsd),
+                                    color = Color(0xFF5FE0B0), fontSize = 10.sp
+                                )
+                            }
                             Text(
-                                task.status.name.replace("_", " "),
+                                when (task.status) {
+                                    TaskStatus.QUEUED -> "Dans la file"
+                                    TaskStatus.ASSIGNED -> "Attribuée"
+                                    TaskStatus.REVIEW_REQUIRED -> "Prête à commencer"
+                                    TaskStatus.IN_PROGRESS -> "En cours · action utilisateur"
+                                    TaskStatus.AWAITING_VERIFICATION -> "En vérification PR.SOCIAL"
+                                    TaskStatus.COMPLETED -> "Validée"
+                                    TaskStatus.SKIPPED -> "Ignorée"
+                                    TaskStatus.FAILED -> "Échec"
+                                },
                                 color = when (task.status) {
                                     TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
+                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFB8AEFF)
                                     TaskStatus.FAILED -> Color(0xFFFF8585)
                                     else -> Color(0xFFFFC36A)
                                 },
@@ -449,6 +582,12 @@ private fun TaskInboxCard(
                             )
                             if (task.targetUrl != null) {
                                 Text(task.targetUrl, color = Color(0xFF9BA8C3), fontSize = 9.sp, maxLines = 1)
+                            }
+                            if (task.status == TaskStatus.AWAITING_VERIFICATION && task.assignedProfileId != null) {
+                                OutlinedButton(
+                                    onClick = { onOpenPlatformVerification(task.assignedProfileId) },
+                                    modifier = Modifier.fillMaxWidth()
+                                ) { Text("Ouvrir Mes tâches PR.SOCIAL") }
                             }
                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                 if (task.status == TaskStatus.REVIEW_REQUIRED || task.status == TaskStatus.QUEUED) {
@@ -459,10 +598,17 @@ private fun TaskInboxCard(
                                 }
                                 if (task.status == TaskStatus.IN_PROGRESS) {
                                     Button(
+                                        onClick = { onTaskStatus(task.id, TaskStatus.AWAITING_VERIFICATION) },
+                                        modifier = Modifier.weight(1f),
+                                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB87525))
+                                    ) { Text("Action effectuée · vérifier", fontSize = 10.sp) }
+                                }
+                                if (task.status == TaskStatus.AWAITING_VERIFICATION) {
+                                    Button(
                                         onClick = { onTaskStatus(task.id, TaskStatus.COMPLETED) },
                                         modifier = Modifier.weight(1f),
                                         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF248A6A))
-                                    ) { Text("Marquer terminée", fontSize = 10.sp) }
+                                    ) { Text("PR.SOCIAL a validé", fontSize = 10.sp) }
                                 }
                                 if (task.status != TaskStatus.COMPLETED) {
                                     TextButton(onClick = { onTaskStatus(task.id, TaskStatus.SKIPPED) }) {
@@ -475,7 +621,7 @@ private fun TaskInboxCard(
                 }
             }
             Text(
-                "L'attribution est automatique. L'exécution des interactions Instagram et leur validation restent manuelles.",
+                "Cycle : ouvrir la tâche → effectuer l'action manuellement → revenir sur PR.SOCIAL et demander sa vérification → confirmer ici uniquement après validation affichée par PR.SOCIAL. La tâche suivante ne démarre qu'après cette confirmation.",
                 color = Color(0xFF9BA8C3),
                 fontSize = 10.sp
             )
@@ -504,6 +650,9 @@ private fun ProfileCard(
     isOpen: Boolean,
     state: ProfileWorkState,
     completedCount: Int,
+    pendingCount: Int,
+    waitingCount: Int,
+    earnedUsd: Double,
     onOpen: () -> Unit,
     onTogglePause: () -> Unit,
     onClear: () -> Unit
@@ -530,7 +679,15 @@ private fun ProfileCard(
                     fontWeight = FontWeight.Bold
                 )
             }
-            Text("$completedCount tâche(s) terminée(s)", color = Color(0xFF5FE0B0), fontSize = 12.sp)
+            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text("$completedCount validées", color = Color(0xFF5FE0B0), fontSize = 11.sp)
+                Text("$pendingCount à faire", color = Color(0xFFFFC36A), fontSize = 11.sp)
+                Text("$waitingCount à vérifier", color = Color(0xFFB8AEFF), fontSize = 11.sp)
+            }
+            Text(
+                "Récompenses validées : $" + String.format(java.util.Locale.US, "%.4f", earnedUsd),
+                color = Color(0xFF5FE0B0), fontSize = 11.sp
+            )
             Text(profile.lastUrl, color = Color(0xFF9BA8C3), fontSize = 11.sp, maxLines = 1)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Button(

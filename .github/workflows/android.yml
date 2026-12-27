@@ -1,10 +1,11 @@
 name: Build SocialDesk APK
+# Builds the per-profile dashboard and floating-session controls.
 
 on:
   push:
-    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard" ]
+    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard", "feature/prsocial-task-verification-flow" ]
   pull_request:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "feature/kotlin-multiprofile-dashboard", "feature/prsocial-task-verification-flow" ]
   workflow_dispatch:
 
 permissions:
