@@ -1,6 +1,8 @@
 package com.socialdesk.android
 
 import android.content.Context
+import android.content.Intent
+import android.os.Build
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -12,8 +14,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 
 /**
- * Per-profile work bubble. It is a UI-only workflow helper:
- * it never clicks websites, follows accounts, posts, or submits comments.
+ * Per-profile manual progress helper. It never clicks websites, follows accounts,
+ * posts, submits comments, or performs other social-network actions.
  */
 @Composable
 fun ProfileWorkBubble(profileId: String, modifier: Modifier = Modifier) {
@@ -30,7 +32,26 @@ fun ProfileWorkBubble(profileId: String, modifier: Modifier = Modifier) {
     var step by remember(profileId) {
         mutableIntStateOf(prefs.getInt("step_$profileId", 0).coerceIn(0, 3))
     }
+    var progressServiceActive by remember(profileId) { mutableStateOf(false) }
     val accent = Color(0xFFFF7A2F)
+
+    fun startProgressService() {
+        val intent = Intent(context, TaskProgressForegroundService::class.java).apply {
+            action = TaskProgressForegroundService.ACTION_START
+            putExtra(TaskProgressForegroundService.EXTRA_PROFILE_ID, profileId)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            context.startForegroundService(intent)
+        } else {
+            context.startService(intent)
+        }
+        progressServiceActive = true
+    }
+
+    fun stopProgressService() {
+        context.stopService(Intent(context, TaskProgressForegroundService::class.java))
+        progressServiceActive = false
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -59,7 +80,7 @@ fun ProfileWorkBubble(profileId: String, modifier: Modifier = Modifier) {
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("ASSISTANT · $profileId", color = accent, fontWeight = FontWeight.Bold,
+                        Text("BOT BY SYLVAIN · $profileId", color = accent, fontWeight = FontWeight.Bold,
                             style = MaterialTheme.typography.labelMedium)
                         Text("Étape ${step + 1}/4", color = Color(0xFFE8D8D0),
                             style = MaterialTheme.typography.labelSmall)
@@ -131,8 +152,19 @@ fun ProfileWorkBubble(profileId: String, modifier: Modifier = Modifier) {
                             })
                         }
                     }
+                    if (progressServiceActive) {
+                        OutlinedButton(
+                            onClick = { stopProgressService() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Arrêter le suivi en arrière-plan") }
+                    } else {
+                        Button(
+                            onClick = { startProgressService() },
+                            modifier = Modifier.fillMaxWidth()
+                        ) { Text("Démarrer le suivi en arrière-plan") }
+                    }
                     Text(
-                        "Mode manuel : aucun clic automatique, abonnement, commentaire ou changement de média n'est déclenché.",
+                        "Suivi manuel uniquement : la notification indique le profil suivi. Aucun clic automatique, abonnement, commentaire ou changement de média n'est déclenché.",
                         color = Color(0xFFBDAEA8),
                         style = MaterialTheme.typography.labelSmall
                     )
