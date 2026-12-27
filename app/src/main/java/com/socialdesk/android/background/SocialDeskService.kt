@@ -24,6 +24,8 @@ class SocialDeskService : Service() {
     private lateinit var profileRepository: ProfileRepository
     private lateinit var taskCoordinator: ProfileTaskCoordinator
     private lateinit var taskQueue: TaskQueueRepository
+    private var floatingBubble: FloatingProgressBubble? = null
+    private var activeProfileId: String = "b1"
 
     override fun onCreate() {
         super.onCreate()
@@ -35,8 +37,10 @@ class SocialDeskService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            sessionManager.closeAll()
+        val action = intent?.action
+        if (action == ACTION_STOP) {
+            floatingBubble?.hide()
+            floatingBubble = null
             profileRepository.ensureTenProfiles().forEach {
                 taskCoordinator.setState(it.id, ProfileWorkState.PAUSED)
             }
@@ -44,6 +48,15 @@ class SocialDeskService : Service() {
             stopForeground(STOP_FOREGROUND_REMOVE)
             stopSelf(startId)
             return START_NOT_STICKY
+        }
+
+        if (action == ACTION_PAUSE_PROFILE || action == ACTION_RESUME_PROFILE) {
+            activeProfileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: activeProfileId
+            val paused = action == ACTION_PAUSE_PROFILE
+            taskCoordinator.setState(activeProfileId,
+                if (paused) ProfileWorkState.PAUSED else ProfileWorkState.SESSION_OPEN)
+            floatingBubble?.refresh(activeProfileId, paused)
+            return START_STICKY
         }
 
         val notification = buildNotification()
@@ -59,18 +72,39 @@ class SocialDeskService : Service() {
 
         isRunning = true
         val profiles = profileRepository.ensureTenProfiles()
-        profiles.forEach { taskCoordinator.setState(it.id, ProfileWorkState.OPENING) }
-        sessionManager.openAll(profiles)
-        profiles.forEach { taskCoordinator.setState(it.id, ProfileWorkState.SESSION_OPEN) }
-        val assignedTasks = taskQueue.assignQueued(profiles.map { it.id })
-        taskCoordinator.log("Dix sessions GeckoView ouvertes; une seule vue est affichée à la fois.")
-        taskCoordinator.log("${assignedTasks.size} tâche(s) en attente attribuées aux profils pour validation utilisateur.")
+        activeProfileId = intent?.getStringExtra(EXTRA_PROFILE_ID) ?: profiles.first().id
+        val profile = profiles.firstOrNull { it.id == activeProfileId } ?: profiles.first()
+        activeProfileId = profile.id
+        taskCoordinator.setState(profile.id, ProfileWorkState.OPENING)
+        sessionManager.load(profile, profile.lastUrl)
+        taskCoordinator.setState(profile.id, ProfileWorkState.SESSION_OPEN)
+        if (android.provider.Settings.canDrawOverlays(this)) {
+            floatingBubble?.hide()
+            floatingBubble = FloatingProgressBubble(
+                this,
+                onToggle = {
+                    val paused = taskCoordinator.getState(activeProfileId) == ProfileWorkState.PAUSED
+                    val next = if (paused) ACTION_RESUME_PROFILE else ACTION_PAUSE_PROFILE
+                    startService(Intent(this, SocialDeskService::class.java)
+                        .setAction(next).putExtra(EXTRA_PROFILE_ID, activeProfileId))
+                },
+                onOpen = {
+                    val open = Intent(this, MainActivity::class.java)
+                        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+                        .putExtra(EXTRA_PROFILE_ID, activeProfileId)
+                    startActivity(open)
+                }
+            ).also { it.show(profile.id, false) }
+        }
+        taskCoordinator.log("${profile.name} lancé manuellement. Une seule session est chargée par lancement.")
         return START_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        floatingBubble?.hide()
+        floatingBubble = null
         isRunning = false
         super.onDestroy()
     }
@@ -116,6 +150,10 @@ class SocialDeskService : Service() {
     companion object {
         const val ACTION_START = "com.socialdesk.android.action.START"
         const val ACTION_STOP = "com.socialdesk.android.action.STOP"
+        const val ACTION_START_PROFILE = "com.socialdesk.android.action.START_PROFILE"
+        const val ACTION_PAUSE_PROFILE = "com.socialdesk.android.action.PAUSE_PROFILE"
+        const val ACTION_RESUME_PROFILE = "com.socialdesk.android.action.RESUME_PROFILE"
+        const val EXTRA_PROFILE_ID = "profile_id"
         private const val CHANNEL_ID = "socialdesk_background"
         private const val NOTIFICATION_ID = 7401
 
@@ -123,13 +161,24 @@ class SocialDeskService : Service() {
         var isRunning: Boolean = false
             private set
 
-        fun start(context: Context) {
-            val intent = Intent(context, SocialDeskService::class.java).setAction(ACTION_START)
+        fun start(context: Context, profileId: String) {
+            val intent = Intent(context, SocialDeskService::class.java)
+                .setAction(ACTION_START_PROFILE).putExtra(EXTRA_PROFILE_ID, profileId)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 context.startForegroundService(intent)
             } else {
                 context.startService(intent)
             }
+        }
+
+        fun pauseProfile(context: Context, profileId: String) {
+            context.startService(Intent(context, SocialDeskService::class.java)
+                .setAction(ACTION_PAUSE_PROFILE).putExtra(EXTRA_PROFILE_ID, profileId))
+        }
+
+        fun resumeProfile(context: Context, profileId: String) {
+            context.startService(Intent(context, SocialDeskService::class.java)
+                .setAction(ACTION_RESUME_PROFILE).putExtra(EXTRA_PROFILE_ID, profileId))
         }
 
         fun stop(context: Context) {
