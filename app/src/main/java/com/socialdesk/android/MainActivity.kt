@@ -349,6 +349,20 @@ private fun DashboardScreen(
                         MetricCard("EN VÉRIFICATION", verificationTotal.toString(), "en attente PR.SOCIAL", Modifier.weight(1f))
                         MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
                     }
+                    val progress = if (tasks.isEmpty()) 0f else completedTotal.toFloat() / tasks.size.toFloat()
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("AVANCEMENT GLOBAL", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Spacer(Modifier.weight(1f))
+                            Text((progress * 100).toInt().toString() + " %", color = Color(0xFF38C8D8), fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                        androidx.compose.material3.LinearProgressIndicator(
+                            progress = progress,
+                            modifier = Modifier.fillMaxWidth(),
+                            color = Color(0xFF38C8D8),
+                            trackColor = Color(0xFF293449)
+                        )
+                    }
                     Surface(
                         color = Color(0xFF102C2B),
                         shape = RoundedCornerShape(14.dp),
@@ -529,6 +543,7 @@ private fun TaskInboxCard(
                                 },
                                 color = when (task.status) {
                                     TaskStatus.COMPLETED -> Color(0xFF5FE0B0)
+                                    TaskStatus.AWAITING_VERIFICATION -> Color(0xFFB8AEFF)
                                     TaskStatus.FAILED -> Color(0xFFFF8585)
                                     else -> Color(0xFFFFC36A)
                                 },
