@@ -1,8 +1,9 @@
-# SocialDesk Browser
+# Bot by Sylvain
 
 Android browser built with Kotlin, Jetpack Compose and Mozilla GeckoView.
 
 ## Included
+- Bot by Sylvain branded Android interface.
 - GeckoView embedded in the app.
 - One visible browser panel at a time.
 - Profile creation, renaming, selection and deletion.
@@ -23,6 +24,6 @@ This does not claim every internal cache, history database, download, or browser
 - Per-profile proxy routing; GeckoView runtime networking must be separately validated before promising proxy isolation.
 
 ## Build
-GitHub Actions runs :app:assembleDebug and uploads the SocialDesk-debug-apk artifact.
+GitHub Actions runs :app:assembleDebug and uploads the Bot-by-Sylvain-debug-apk artifact.
 
 Requirements: JDK 17, Android SDK Platform 35, Gradle 8.9.
