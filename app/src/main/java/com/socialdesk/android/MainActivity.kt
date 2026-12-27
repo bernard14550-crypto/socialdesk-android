@@ -259,6 +259,9 @@ private fun DashboardScreen(
     sessionManager: GeckoSessionManager,
     taskCoordinator: ProfileTaskCoordinator,
     tasks: List<PrSocialTask>,
+    profileStates: Map<String, ProfileWorkState>,
+    availableMoney: String,
+    onMoneyChange: (String) -> Unit,
     taskDraft: String,
     onTaskDraftChange: (String) -> Unit,
     onImportTasks: () -> Unit,
@@ -267,6 +270,7 @@ private fun DashboardScreen(
     onStart: () -> Unit,
     onStop: () -> Unit,
     onOpen: (SocialProfile) -> Unit,
+    onToggleProfile: (SocialProfile) -> Unit,
     onClear: (SocialProfile) -> Unit
 ) {
     LazyColumn(
@@ -285,55 +289,34 @@ private fun DashboardScreen(
         }
 
         item {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
-                MetricCard("SESSIONS", sessionManager.openCount().toString(), "ouvertes", Modifier.weight(1f))
-                MetricCard("VUE", "1", "panneau", Modifier.weight(1f))
+            val completedTotal = tasks.count { it.status == TaskStatus.COMPLETED }
+            Card(
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
+                shape = RoundedCornerShape(18.dp),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        MetricCard("PROFILS", "10", "b1 → b10", Modifier.weight(1f))
+                        MetricCard("TÂCHES FAITES", completedTotal.toString(), "tous profils", Modifier.weight(1f))
+                    }
+                    Text("ARGENT DISPONIBLE", color = Color(0xFF9BA8C3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    OutlinedTextField(
+                        value = availableMoney,
+                        onValueChange = onMoneyChange,
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Solde disponible (modifiable)") },
+                        placeholder = { Text("0.00") }
+                    )
+                    Text("Solde saisi manuellement · à connecter à PR.SOCIAL pour une synchronisation réelle.",
+                        color = Color(0xFF9BA8C3), fontSize = 10.sp)
+                }
             }
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF171F33)),
-                shape = RoundedCornerShape(20.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text("Moteur multi-profils", fontWeight = FontWeight.Bold)
-                            Text(
-                                if (serviceRunning) "Service de sessions démarré"
-                                else "Service arrêté",
-                                color = if (serviceRunning) Color(0xFF5FE0B0) else Color(0xFF9BA8C3),
-                                fontSize = 12.sp
-                            )
-                        }
-                        Text(if (serviceRunning) "● EN LIGNE" else "● EN PAUSE",
-                            color = if (serviceRunning) Color(0xFF5FE0B0) else Color(0xFFFFC36A),
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold)
-                    }
-                    if (serviceRunning) {
-                        OutlinedButton(onClick = onStop, modifier = Modifier.fillMaxWidth()) {
-                            Text("Arrêter les 10 sessions")
-                        }
-                    } else {
-                        Button(
-                            onClick = onStart,
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF7566F5))
-                        ) {
-                            Text("Démarrer les 10 sessions en arrière-plan", fontWeight = FontWeight.Bold)
-                        }
-                    }
-                    Text(
-                        "Le démarrage ouvre les dix contextes GeckoView. Android peut limiter l'exécution JavaScript des pages non affichées.",
-                        color = Color(0xFF9BA8C3),
-                        fontSize = 11.sp
-                    )
-                }
-            }
+            Text("Lance chaque profil individuellement depuis sa carte. La bulle flottante suit le profil lancé.", color = Color(0xFF9BA8C3), fontSize = 11.sp)
         }
 
         item {
