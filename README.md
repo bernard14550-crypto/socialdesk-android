@@ -34,6 +34,17 @@ GeckoView's `GeckoSessionSettings.Builder.contextId` partitions cookie jars and 
 
 This does not claim every internal cache, history database, download, or browser subsystem is independently partitioned. Those require additional device-level verification.
 
+
+## PR.SOCIAL task inbox (Kotlin)
+
+- Kotlin parser classifies pasted task instructions and extracts valid Instagram URLs.
+- Task metadata is stored locally (up to 500 entries) with status, proof-required flag, target URL, and timestamps.
+- Queued task metadata is assigned round-robin to b1–b10 when the user imports tasks or starts the background service.
+- Dashboard exposes the task inbox, profile assignment, and manual status transitions (review required, in progress, completed, skipped).
+- The foreground service distributes queued task records and writes activity logs; it does not execute Instagram engagement actions.
+- Task text is currently supplied by pasting instructions copied from the PR.SOCIAL task page. Live authenticated PR.SOCIAL DOM/API ingestion is not yet connected because the repository does not define a supported task API contract.
+- Instagram follow/like/comment/repost/save actions are not automated. The user remains in control of platform interactions and completion confirmation.
+
 ## Build
 
 GitHub Actions runs `:app:assembleDebug` and uploads the `SocialDesk-debug-apk` artifact.
