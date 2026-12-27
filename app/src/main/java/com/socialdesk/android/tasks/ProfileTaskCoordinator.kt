@@ -36,7 +36,7 @@ class ProfileTaskCoordinator(context: Context) {
 
         val updated = (entries + "${System.currentTimeMillis()} · $message").takeLast(MAX_LOGS)
         val json = JSONArray()
-        updated.forEach(json::put)
+        updated.forEach { entry -> json.put(entry) }
         prefs.edit().putString("activity_log", json.toString()).apply()
     }
 
