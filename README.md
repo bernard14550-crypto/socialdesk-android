@@ -9,7 +9,10 @@ Android browser built with Kotlin, Jetpack Compose and Mozilla GeckoView.
 - One persistent GeckoSession per profile in the app process, managed by a shared GeckoRuntime.
 - Only the selected profile is attached to the single visible GeckoView panel.
 - Each profile stores its last URL and has a separate GeckoView context ID for cookies and web storage.
-- User-started foreground service can open all ten profile sessions in the background and shows a persistent notification with a stop action.
+- Profiles are launched manually, one at a time, from their own dashboard cards; the service loads only the selected profile.
+- Optional floating overlay (requires Android's “Display over other apps” permission) shows the active profile, its confirmed completed-task count, and Play/Pause controls.
+- Each profile card shows its own confirmed completed-task count; the dashboard shows the combined total.
+- The available-balance field is user-editable and stored locally. It is not yet synchronized with a PR.SOCIAL account balance.
 - Per-profile context data can be cleared from the dashboard.
 - A bounded activity log and per-profile runtime states are stored locally.
 
@@ -39,9 +42,10 @@ This does not claim every internal cache, history database, download, or browser
 
 - Kotlin parser classifies pasted task instructions and extracts valid Instagram URLs.
 - Task metadata is stored locally (up to 500 entries) with status, proof-required flag, target URL, and timestamps.
-- Queued task metadata is assigned round-robin to b1–b10 when the user imports tasks or starts the background service.
+- Queued task metadata is assigned round-robin to b1–b10 when the user imports tasks.
 - Dashboard exposes the task inbox, profile assignment, and manual status transitions (review required, in progress, completed, skipped).
-- The foreground service distributes queued task records and writes activity logs; it does not execute Instagram engagement actions.
+- The foreground service tracks the manually launched profile and refreshes the floating progress overlay; it does not execute Instagram engagement actions.
+- Play/Pause changes the profile's manual workflow state; it does not suspend the GeckoView page or perform automated interactions.
 - Task text is currently supplied by pasting instructions copied from the PR.SOCIAL task page. Live authenticated PR.SOCIAL DOM/API ingestion is not yet connected because the repository does not define a supported task API contract.
 - Instagram follow/like/comment/repost/save actions are not automated. The user remains in control of platform interactions and completion confirmation.
 
