@@ -214,6 +214,7 @@ private fun SocialDeskBrowserApp() {
                             }
                         )
                     }
+                    ProfileWorkBubble(profileId)
                 }
             } else {
                 LazyColumn(
@@ -344,6 +345,7 @@ private fun SocialDeskBrowserApp() {
                                         status = "Données du contexte effacées. Le profil conserve son nom et son identifiant."
                                     }
                                 ) { Text("Effacer les données du profil") }
+                                ProfileWorkBubble(profile.id)
                             }
                         }
                     }
