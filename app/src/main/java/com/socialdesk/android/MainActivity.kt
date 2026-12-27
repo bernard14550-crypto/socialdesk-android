@@ -4,11 +4,14 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -95,14 +98,42 @@ private fun SocialDeskBrowserApp() {
 
     val selected = profiles.firstOrNull { it.id == selectedId }
 
-    MaterialTheme(colorScheme = darkColorScheme()) {
+    val kyubiColors = darkColorScheme(
+        primary = Color(0xFFFF6A24), onPrimary = Color(0xFF1A0B06),
+        secondary = Color(0xFFFFB14A), onSecondary = Color(0xFF241106),
+        tertiary = Color(0xFFE94335), background = Color(0xFF0C0B0D),
+        onBackground = Color(0xFFF6F0EC), surface = Color(0xFF171417),
+        onSurface = Color(0xFFF6F0EC), surfaceVariant = Color(0xFF292329),
+        onSurfaceVariant = Color(0xFFD0C2BC), outline = Color(0xFF59433B)
+    )
+    MaterialTheme(
+        colorScheme = kyubiColors,
+        shapes = Shapes(
+            small = RoundedCornerShape(12.dp),
+            medium = RoundedCornerShape(18.dp),
+            large = RoundedCornerShape(26.dp)
+        )
+    ) {
         Scaffold(
+            containerColor = Color(0xFF0C0B0D),
             topBar = {
                 TopAppBar(
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = Color(0xFF171115),
+                        titleContentColor = Color(0xFFFF8A3D),
+                        navigationIconContentColor = Color(0xFFFFB14A)
+                    ),
                     title = {
-                        Text(if (browserVisible && selected != null)
-                            "SocialDesk Browser · " + selected.name
-                        else "SocialDesk Browser")
+                        Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                            Text(
+                                if (browserVisible && selected != null) "SOCIALDESK · " + selected.name.uppercase()
+                                else "SOCIALDESK",
+                                fontWeight = FontWeight.ExtraBold,
+                                style = MaterialTheme.typography.titleMedium
+                            )
+                            Text("KYŪBI EDITION", color = Color(0xFFFFB14A),
+                                style = MaterialTheme.typography.labelSmall, fontWeight = FontWeight.Bold)
+                        }
                     },
                     navigationIcon = {
                         if (browserVisible) TextButton(onClick = { browserVisible = false }) {
@@ -126,16 +157,25 @@ private fun SocialDeskBrowserApp() {
                     }
                 }
 
-                Column(Modifier.fillMaxSize().padding(padding)) {
+                Column(
+                    Modifier.fillMaxSize().padding(padding).padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
                     OutlinedTextField(
                         value = address,
                         onValueChange = { address = it },
                         label = { Text("Adresse web") },
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                        singleLine = true
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(18.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = Color(0xFFFF6A24),
+                            focusedLabelColor = Color(0xFFFF8A3D),
+                            cursorColor = Color(0xFFFF8A3D)
+                        )
                     )
                     Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 8.dp),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Button(onClick = {
@@ -177,22 +217,53 @@ private fun SocialDeskBrowserApp() {
                 }
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize().padding(padding).padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                    modifier = Modifier.fillMaxSize().padding(padding).padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
                     item {
-                        Text("Gestion des profils", style = MaterialTheme.typography.headlineSmall)
-                        Text("Un seul panneau GeckoView visible à la fois. Les profils utilisent des contextes de stockage distincts.")
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(26.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF24130F)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 5.dp)
+                        ) {
+                            Column(Modifier.fillMaxWidth().padding(20.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                Text("SOCIALDESK BROWSER", color = Color(0xFFFFB14A),
+                                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.ExtraBold)
+                                Text("Gestion des profils", style = MaterialTheme.typography.headlineSmall,
+                                    fontWeight = FontWeight.Bold, color = Color(0xFFFFF5EF))
+                                Text("Un espace distinct pour chaque identité de navigation.",
+                                    style = MaterialTheme.typography.bodyMedium, color = Color(0xFFE4CFC5))
+                                Surface(color = Color(0xFF4A1D14), shape = RoundedCornerShape(50)) {
+                                    Text("🔥  KYŪBI MODE", modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                        color = Color(0xFFFFB14A), style = MaterialTheme.typography.labelMedium,
+                                        fontWeight = FontWeight.Bold)
+                                }
+                            }
+                        }
                     }
                     item {
+                        Card(modifier = Modifier.fillMaxWidth(),
+                            colors = CardDefaults.cardColors(containerColor = Color(0xFF171417)),
+                            shape = RoundedCornerShape(22.dp)) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Text("NOUVEAU PROFIL", color = Color(0xFFFF8A3D),
+                                    style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
                         OutlinedTextField(
                             value = newName,
                             onValueChange = { newName = it },
                             label = { Text("Nom du nouveau profil") },
                             modifier = Modifier.fillMaxWidth(),
-                            singleLine = true
+                            singleLine = true,
+                            shape = RoundedCornerShape(16.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedBorderColor = Color(0xFFFF6A24),
+                                focusedLabelColor = Color(0xFFFF8A3D),
+                                cursorColor = Color(0xFFFF8A3D)
+                            )
                         )
-                        Button(onClick = {
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = {
                             val name = newName.trim()
                             if (name.isNotEmpty() && profiles.none { it.name.equals(name, true) }) {
                                 val profile = SocialProfile("sd_" + UUID.randomUUID().toString(), name)
@@ -202,15 +273,37 @@ private fun SocialDeskBrowserApp() {
                                 newName = ""
                                 status = "Profil créé."
                             } else status = "Choisis un nom non vide et différent."
-                        }) { Text("Ajouter un profil") }
+                        }, shape = RoundedCornerShape(16.dp)
+                        ) { Text("Ajouter un profil", fontWeight = FontWeight.Bold) }
+                            }
+                        }
                     }
-                    item { Text(status, style = MaterialTheme.typography.bodySmall) }
+                    item {
+                        Surface(modifier = Modifier.fillMaxWidth(), color = Color(0xFF21170F),
+                            shape = RoundedCornerShape(14.dp)) {
+                            Text(status, modifier = Modifier.padding(12.dp),
+                                style = MaterialTheme.typography.bodySmall, color = Color(0xFFFFC078))
+                        }
+                    }
                     items(profiles, key = { it.id }) { profile ->
-                        Card(Modifier.fillMaxWidth()) {
-                            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Card(
+                            Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(20.dp),
+                            colors = CardDefaults.cardColors(containerColor =
+                                if (profile.id == selectedId) Color(0xFF281711) else Color(0xFF171417)),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                    Text(profile.name, style = MaterialTheme.typography.titleMedium)
-                                    if (profile.id == selectedId) Text("Sélectionné", color = MaterialTheme.colorScheme.primary)
+                                    Text(profile.name, style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold)
+                                    if (profile.id == selectedId) {
+                                        Surface(color = Color(0xFF4A2418), shape = RoundedCornerShape(50)) {
+                                            Text("ACTIF", modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                                color = Color(0xFFFFA45B), style = MaterialTheme.typography.labelSmall,
+                                                fontWeight = FontWeight.Bold)
+                                        }
+                                    }
                                 }
                                 Text("ID local : " + profile.id.take(15) + "…", style = MaterialTheme.typography.bodySmall)
                                 Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -269,7 +362,11 @@ private fun SocialDeskBrowserApp() {
     if (renameTarget != null) {
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Renommer le profil") },
+            shape = RoundedCornerShape(24.dp),
+            containerColor = Color(0xFF21191D),
+            titleContentColor = Color(0xFFFF8A3D),
+            textContentColor = Color(0xFFF6F0EC),
+            title = { Text("Renommer le profil", fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(value = renameValue, onValueChange = { renameValue = it },
                     singleLine = true, label = { Text("Nouveau nom") })
