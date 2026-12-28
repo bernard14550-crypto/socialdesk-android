@@ -455,9 +455,10 @@ private fun DashboardTab(
     ) {
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.14f), NinjaShape),
                 shape = NinjaShape,
-                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.76f))
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
@@ -488,9 +489,10 @@ private fun DashboardTab(
 
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.14f), NinjaShape),
                 shape = NinjaShape,
-                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.96f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.80f))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -565,9 +567,10 @@ private fun DashboardTab(
 
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.14f), NinjaShape),
                 shape = NinjaShape,
-                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.76f))
             ) {
                 Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -647,9 +650,10 @@ private fun DashboardTab(
 
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.14f), NinjaShape),
                 shape = NinjaShape,
-                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.96f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.80f))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -666,9 +670,10 @@ private fun DashboardTab(
 
         item {
             Card(
-                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                modifier = Modifier.fillMaxWidth().border(1.dp, Color.White.copy(alpha = 0.14f), NinjaShape),
                 shape = NinjaShape,
-                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+                elevation = CardDefaults.cardElevation(defaultElevation = 8.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.76f))
             ) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
