@@ -116,6 +116,7 @@ private fun SocialDeskBrowserApp() {
     var renameTarget by remember { mutableStateOf<SocialProfile?>(null) }
     var renameValue by remember { mutableStateOf("") }
     var newProfileName by remember { mutableStateOf("") }
+    var automationSpeed by remember { mutableStateOf(AutomationSpeed.NORMAL) }
 
     val samples = remember { mutableStateListOf<SystemSample>() }
     val monitor = remember { SystemMonitor(context) }
@@ -194,7 +195,19 @@ private fun SocialDeskBrowserApp() {
                 ) { padding ->
                     Box(Modifier.padding(padding).fillMaxSize()) {
                         when (selectedTab) {
-                            0 -> ProfilesTab(appState, manager, newProfileName, { newProfileName = it }, { appState.addProfile(newProfileName); newProfileName = "" }, { p -> renameTarget = p; renameValue = p.name })
+                            0 -> ProfilesTab(
+                                appState = appState,
+                                manager = manager,
+                                automationSpeed = automationSpeed,
+                                onAutomationSpeedChange = { speed ->
+                                    automationSpeed = speed
+                                    manager.setAutomationSpeed(speed)
+                                },
+                                newProfileName = newProfileName,
+                                onNewProfileNameChange = { newProfileName = it },
+                                onAddProfile = { appState.addProfile(newProfileName); newProfileName = "" },
+                                onRename = { p -> renameTarget = p; renameValue = p.name }
+                            )
                             1 -> DashboardTab(appState, manager, onOpenProfiles = { selectedTab = 0 })
                             2 -> SystemTab(samples)
                             else -> BrowserTab(appState, manager, activeSession, activeProfile, address, { address = it })
@@ -239,6 +252,8 @@ private fun SocialDeskBrowserApp() {
 private fun ProfilesTab(
     appState: AppState,
     manager: BatchAutomationManager,
+    automationSpeed: AutomationSpeed,
+    onAutomationSpeedChange: (AutomationSpeed) -> Unit,
     newProfileName: String,
     onNewProfileNameChange: (String) -> Unit,
     onAddProfile: () -> Unit,
@@ -258,6 +273,27 @@ private fun ProfilesTab(
                         Text("Équipe Ninja · Automatisation", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = NarutoOrange)
                     }
                     Text("Mode séquentiel : un ninja à la fois, sessions isolées.", fontSize = 12.sp, color = TextSecondary)
+                    Text("Vitesse des tentatives techniques", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = TextPrimary)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        AutomationSpeed.values().forEach { speed ->
+                            FilterChip(
+                                selected = automationSpeed == speed,
+                                onClick = { onAutomationSpeedChange(speed) },
+                                label = { Text(speed.label) },
+                                modifier = Modifier.weight(1f),
+                                colors = FilterChipDefaults.filterChipColors(
+                                    selectedContainerColor = AkatsukiRedDeep,
+                                    selectedLabelColor = Color.White,
+                                    labelColor = TextSecondary
+                                )
+                            )
+                        }
+                    }
+                    Text(
+                        "Lent : 2,5 s · Normal : 2 s · Rapide : 1,5 s entre les tentatives sans résultat. Les pauses du site, limites 429, actions et comptes à rebours restent inchangés.",
+                        fontSize = 10.sp,
+                        color = TextSecondary
+                    )
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = { manager.runBatchSequential() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) {
                             Text("🍥 Batch 1 par 1")
