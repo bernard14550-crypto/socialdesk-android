@@ -767,58 +767,211 @@ private fun DashboardMetricCard(
 @Composable
 private fun SystemTab(samples: List<SystemSample>) {
     val ramSamples = samples.map { it.appRamMb }
-    val cpuSamples = samples.map { if (it.cpuPercent < 0) 0f else it.cpuPercent }
-    val gpuSamples = samples.map { if (it.gpuPercent < 0) 0f else it.gpuPercent }
-
+    val cpuSamples = samples.map { it.cpuPercent }
+    val gpuSamples = samples.map { it.gpuPercent }
     val last = samples.lastOrNull()
-    val maxRam = 1024f
     val lastCpu = last?.cpuPercent ?: -1f
     val lastGpu = last?.gpuPercent ?: -1f
+    val ramMax = maxOf(1024f, (ramSamples.maxOrNull() ?: 0f) * 1.2f)
+    val usedRam = if (last != null && last.totalRamMb > 0f) last.totalRamMb - last.availRamMb else 0f
+    val ramPercent = if (last != null && last.totalRamMb > 0f) (usedRam / last.totalRamMb).coerceIn(0f, 1f) else 0f
 
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(NightSurface).padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = NinjaShape, colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, ChakraBlue.copy(alpha = 0.38f), RoundedCornerShape(24.dp)),
+                shape = RoundedCornerShape(24.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 10.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF171B2B))
+            ) {
+                Column(Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        PulsingChakra(size = 26, color = ChakraBlue)
-                        Spacer(Modifier.width(8.dp))
-                        Text("⚡ Chakra · Consommation live", fontWeight = FontWeight.Bold, fontSize = 15.sp, color = ChakraBlue)
+                        Box(
+                            Modifier.size(42.dp).clip(RoundedCornerShape(14.dp)).background(ChakraBlue.copy(alpha = 0.16f)),
+                            contentAlignment = Alignment.Center
+                        ) { Text("⌁", color = ChakraBlue, fontSize = 26.sp, fontWeight = FontWeight.Bold) }
+                        Spacer(Modifier.width(11.dp))
+                        Column(Modifier.weight(1f)) {
+                            Text("CENTRE DE CONTRÔLE", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                            Text("Performances en direct", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Surface(shape = RoundedCornerShape(50), color = ChakraGreen.copy(alpha = 0.14f)) {
+                            Row(Modifier.padding(horizontal = 10.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(Modifier.size(7.dp).clip(CircleShape).background(ChakraGreen))
+                                Spacer(Modifier.width(6.dp))
+                                Text("LIVE · 2 s", color = ChakraGreen, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
-                    MetricsGraph(
-                        samples = ramSamples,
-                        max = maxRam,
-                        label = "RAM (app) — MB",
-                        valueText = last?.let { "${it.appRamMb.toInt()} MB" } ?: "—",
-                        color = NarutoOrange
-                    )
-                    MetricsGraph(
-                        samples = cpuSamples,
-                        max = 100f,
-                        label = "CPU — %",
-                        valueText = if (lastCpu < 0) "N/A" else "${lastCpu.toInt()}%",
-                        color = ChakraBlue
-                    )
-                    MetricsGraph(
-                        samples = gpuSamples,
-                        max = 100f,
-                        label = "GPU — %",
-                        valueText = if (lastGpu < 0) "N/A (accès restreint)" else "${lastGpu.toInt()}%",
-                        color = ChakraYellow
-                    )
+                    Text("Surveillance des ressources de l’appareil et de SocialDesk.", color = TextSecondary, fontSize = 12.sp)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        SystemMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "RAM APP",
+                            value = last?.let { "${it.appRamMb.toInt()} MB" } ?: "—",
+                            detail = "Mémoire utilisée",
+                            accent = NarutoOrange,
+                            icon = "▤"
+                        )
+                        SystemMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "CPU",
+                            value = if (lastCpu < 0f) "N/A" else "${lastCpu.toInt()}%",
+                            detail = "Processeur",
+                            accent = ChakraBlue,
+                            icon = "⌁"
+                        )
+                        SystemMetricTile(
+                            modifier = Modifier.weight(1f),
+                            label = "GPU",
+                            value = if (lastGpu < 0f) "N/A" else "${lastGpu.toInt()}%",
+                            detail = if (lastGpu < 0f) "Accès limité" else "Graphique",
+                            accent = ChakraYellow,
+                            icon = "◈"
+                        )
+                    }
                 }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = NinjaShape, colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text("📊 Détails système", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                    Text("RAM app : ${last?.appRamMb?.toInt() ?: 0} MB", fontSize = 12.sp, color = TextSecondary)
-                    Text("RAM libre : ${last?.availRamMb?.toInt() ?: 0} MB / ${last?.totalRamMb?.toInt() ?: 0} MB", fontSize = 12.sp, color = TextSecondary)
-                    Text("Échantillons : ${samples.size} (2 s d'intervalle)", fontSize = 12.sp, color = TextSecondary)
-                    Text("Note GPU : Android ne l'expose pas officiellement. On lit /sys/class/kgsl ou mali. Si N/A, ton appareil ne donne pas accès.", fontSize = 11.sp, color = TextSecondary)
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, RoundedCornerShape(22.dp)),
+                shape = RoundedCornerShape(22.dp),
+                elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
+                colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2030))
+            ) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("MÉMOIRE DE L’APPAREIL", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Spacer(Modifier.weight(1f))
+                        Text(if (last != null) "${ramPercent.times(100).toInt()}% utilisé" else "—", color = NarutoOrange, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    LinearProgressIndicator(
+                        progress = { ramPercent },
+                        modifier = Modifier.fillMaxWidth().height(9.dp).clip(CircleShape),
+                        color = NarutoOrange,
+                        trackColor = Color(0xFF353343)
+                    )
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Utilisée : ${usedRam.toInt()} MB", color = TextPrimary, fontSize = 11.sp)
+                        Text("Libre : ${last?.availRamMb?.toInt() ?: 0} MB", color = TextSecondary, fontSize = 11.sp)
+                        Text("Total : ${last?.totalRamMb?.toInt() ?: 0} MB", color = TextSecondary, fontSize = 11.sp)
+                    }
                 }
             }
+        }
+
+        item {
+            Text("HISTORIQUE DES RESSOURCES", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
+        }
+        item {
+            SystemGraphCard(
+                title = "Mémoire vive · RAM",
+                subtitle = "Consommation de SocialDesk",
+                value = last?.let { "${it.appRamMb.toInt()} MB" } ?: "—",
+                samples = ramSamples,
+                max = ramMax,
+                accent = NarutoOrange,
+                unit = "MB"
+            )
+        }
+        item {
+            SystemGraphCard(
+                title = "Processeur · CPU",
+                subtitle = "Charge globale du processeur",
+                value = if (lastCpu < 0f) "Indisponible" else "${lastCpu.toInt()}%",
+                samples = cpuSamples,
+                max = 100f,
+                accent = ChakraBlue,
+                unit = "%"
+            )
+        }
+        item {
+            SystemGraphCard(
+                title = "Graphique · GPU",
+                subtitle = "Donnée fournie par le pilote Android",
+                value = if (lastGpu < 0f) "Accès restreint" else "${lastGpu.toInt()}%",
+                samples = gpuSamples,
+                max = 100f,
+                accent = ChakraYellow,
+                unit = "%"
+            )
+        }
+        item {
+            Text(
+                "Historique : ${samples.size} mesures · intervalle 2 secondes. Android ne donne pas toujours accès à l’utilisation GPU ; dans ce cas, la courbe reste vide plutôt que d’afficher une fausse valeur.",
+                color = TextSecondary,
+                fontSize = 11.sp,
+                lineHeight = 16.sp,
+                modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SystemMetricTile(
+    modifier: Modifier,
+    label: String,
+    value: String,
+    detail: String,
+    accent: Color,
+    icon: String
+) {
+    Card(
+        modifier = modifier.heightIn(min = 106.dp).border(1.dp, accent.copy(alpha = 0.28f), RoundedCornerShape(17.dp)),
+        shape = RoundedCornerShape(17.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 5.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF24283A))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 9.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(icon, color = accent, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Spacer(Modifier.width(4.dp))
+                Text(label, color = TextSecondary, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            }
+            Text(value, color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+            Text(detail, color = TextSecondary, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
+
+@Composable
+private fun SystemGraphCard(
+    title: String,
+    subtitle: String,
+    value: String,
+    samples: List<Float>,
+    max: Float,
+    accent: Color,
+    unit: String
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().border(1.dp, accent.copy(alpha = 0.24f), RoundedCornerShape(20.dp)),
+        shape = RoundedCornerShape(20.dp),
+        elevation = CardDefaults.cardElevation(defaultElevation = 7.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFF1C2030))
+    ) {
+        Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(subtitle, color = TextSecondary, fontSize = 10.sp)
+                }
+                Text(value, color = accent, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+            }
+            MetricsGraph(
+                samples = samples,
+                max = max,
+                label = "TEMPS RÉEL",
+                valueText = if (unit == "MB") "MB" else "%",
+                color = accent,
+                modifier = Modifier.padding(top = 3.dp)
+            )
         }
     }
 }
