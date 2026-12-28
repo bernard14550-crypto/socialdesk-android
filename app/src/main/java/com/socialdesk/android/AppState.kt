@@ -58,6 +58,7 @@ class AppState(private val context: Context) {
     }
 
     private fun load() {
+        val hasStoredProfiles = prefs.contains("profiles_json")
         val profilesJson = prefs.getString("profiles_json", null)
         if (!profilesJson.isNullOrEmpty()) {
             try {
@@ -75,8 +76,9 @@ class AppState(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        // Migration anciens profils si présents
-        if (profiles.isEmpty()) {
+        // Migration uniquement lors de la première initialisation du nouveau stockage.
+        // Une liste vide déjà enregistrée signifie que l'utilisateur a supprimé ses profils.
+        if (!hasStoredProfiles && profiles.isEmpty()) {
             val oldPrefs = context.getSharedPreferences("socialdesk_profiles", Context.MODE_PRIVATE)
             val oldIds = oldPrefs.getStringSet("profile_ids", emptySet()).orEmpty()
             for (id in oldIds) {
@@ -85,22 +87,12 @@ class AppState(private val context: Context) {
             }
         }
 
-        // Créer 10 profils par défaut si vide
-        if (profiles.isEmpty()) {
+        // Les dix profils initiaux ne sont créés qu'à la première installation.
+        // Ne jamais recréer des profils après une suppression volontaire.
+        if (!hasStoredProfiles && profiles.isEmpty()) {
             for (i in 1..10) {
                 val id = "sd_profil_$i"
                 profiles.add(SocialProfile(id, "Profil %02d".format(i), true))
-            }
-        } else if (profiles.size < 10) {
-            // Compléter jusqu'à 10 profils
-            val existingIds = profiles.map { it.id }.toSet()
-            var idx = 1
-            while (profiles.size < 10) {
-                val id = "sd_profil_$idx"
-                if (id !in existingIds) {
-                    profiles.add(SocialProfile(id, "Profil %02d".format(idx), true))
-                }
-                idx++
             }
         }
 
@@ -163,7 +155,7 @@ class AppState(private val context: Context) {
     fun addProfile(name: String) {
         val clean = name.trim()
         if (clean.isEmpty() || profiles.any { it.name.equals(clean, true) }) return
-        val id = "sd_" + java.util.UUID.randomUUID().toString().take(8)
+        val id = "sd_" + java.util.UUID.randomUUID().toString()
         profiles.add(SocialProfile(id, clean, true))
         ensureStats(id)
         save()
