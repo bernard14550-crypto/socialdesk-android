@@ -126,6 +126,33 @@ class BatchAutomationManager(
         controller.start(initialUrl = lastUrl)
     }
 
+    fun removeProfile(profileId: String) {
+        scope.launch {
+            // Interrompre le batch avant qu'il ne puisse réutiliser le profil supprimé.
+            if (batchJob?.isActive == true && appState.batchMode.value) {
+                stopAll()
+            } else if (appState.currentProfileId.value == profileId) {
+                currentController?.stop()
+                currentController = null
+                closeCurrent()
+                appState.isRunning.value = false
+                appState.isPaused.value = false
+                appState.currentProfileId.value = null
+                onActiveSession(null, null)
+            }
+
+            try {
+                // Toutes les sessions du contexte doivent être fermées avant ce nettoyage.
+                runtime.storageController.clearDataForSessionContext(profileId)
+                appState.addLog("Données du profil supprimées")
+            } catch (e: Exception) {
+                Log.e("SD-Batch", "Impossible de nettoyer le contexte $profileId", e)
+                appState.addLog("⚠️ Nettoyage du stockage impossible pour ce profil")
+            }
+            appState.removeProfile(profileId)
+        }
+    }
+
     fun togglePause() {
         val c = currentController
         if (c != null) {
@@ -218,21 +245,20 @@ class BatchAutomationManager(
         closeCurrent()
     }
 
-    // === SESSION RENFORCÉE : UA unique + protection maximale ===
+    // Session persistante avec un contexte propre à chaque profil.
+    // On conserve l'User-Agent natif au lieu de fabriquer une identité d'appareil.
     private fun createSession(profile: SocialProfile): GeckoSession {
-        val ua = ProfileFingerprint.buildUserAgent(profile.id)
         val builder = GeckoSessionSettings.Builder()
             .contextId(profile.id)
             .usePrivateMode(false)
             .useTrackingProtection(true)
-            .userAgentOverride(ua)
         // Flag optionnels via réflexion pour ne jamais casser le build
         trySetBool(builder, listOf("suspendMediaWhenInactive", "setSuspendMediaWhenInactive"), true)
         trySetBool(builder, listOf("allowJavascript", "setAllowJavascript"), true)
         val settings = builder.build()
         val session = GeckoSession(settings)
         session.open(runtime)
-        Log.d("SD-Batch", "Session ${profile.name} -> UA=$ua")
+        Log.d("SD-Batch", "Session ouverte pour ${profile.name} (contexte isolé)")
         return session
     }
 
