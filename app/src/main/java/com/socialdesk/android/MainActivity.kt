@@ -321,7 +321,7 @@ private fun ProfilesTab(
                         Button(onClick = { manager.openProfileForManualBrowse(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep)) { Text("Ouvrir", fontSize = 12.sp) }
                         Button(onClick = { manager.startSingleProfileAutomation(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) { Text("▶ Seul", fontSize = 12.sp) }
                         OutlinedButton(onClick = { onRename(profile) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("✏️", fontSize = 12.sp) }
-                        OutlinedButton(onClick = { if (appState.currentProfileId.value == profile.id) manager.stopAll(); appState.removeProfile(profile.id) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("🗑️", fontSize = 12.sp) }
+                        OutlinedButton(onClick = { manager.deleteProfile(profile) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("🗑️", fontSize = 12.sp) }
                     }
                 }
             }

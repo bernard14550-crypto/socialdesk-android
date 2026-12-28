@@ -218,22 +218,41 @@ class BatchAutomationManager(
         closeCurrent()
     }
 
-    // === SESSION RENFORCÉE : UA unique + protection maximale ===
+    // Chaque profil conserve son contexte GeckoView persistant et séparé.
+    // On garde l'agent utilisateur réel du moteur : pas d'identité matérielle inventée.
     private fun createSession(profile: SocialProfile): GeckoSession {
-        val ua = ProfileFingerprint.buildUserAgent(profile.id)
         val builder = GeckoSessionSettings.Builder()
             .contextId(profile.id)
             .usePrivateMode(false)
             .useTrackingProtection(true)
-            .userAgentOverride(ua)
-        // Flag optionnels via réflexion pour ne jamais casser le build
         trySetBool(builder, listOf("suspendMediaWhenInactive", "setSuspendMediaWhenInactive"), true)
         trySetBool(builder, listOf("allowJavascript", "setAllowJavascript"), true)
-        val settings = builder.build()
-        val session = GeckoSession(settings)
+        val session = GeckoSession(builder.build())
         session.open(runtime)
-        Log.d("SD-Batch", "Session ${profile.name} -> UA=$ua")
+        Log.d("SD-Batch", "Session isolée ouverte pour ${profile.name}")
         return session
+    }
+
+    /**
+     * Arrête toute session avant d'effacer le contexte du profil.
+     * GeckoView expose cette opération comme un appel sans callback : le journal
+     * indique que la demande a été envoyée, pas une vérification disque indépendante.
+     */
+    fun deleteProfile(profile: SocialProfile) {
+        stopAll()
+        try {
+            val storageController = runtime.javaClass
+                .getMethod("getStorageController")
+                .invoke(runtime)
+            storageController.javaClass
+                .getMethod("clearDataForSessionContext", String::class.java)
+                .invoke(storageController, profile.id)
+            appState.removeProfile(profile.id)
+            appState.addLog("Données du profil ${profile.name} : demande d'effacement envoyée à GeckoView")
+        } catch (error: Exception) {
+            Log.e("SD-Privacy", "Impossible d'effacer le contexte du profil ${profile.id}", error)
+            appState.addLog("⚠️ Suppression annulée : impossible d'effacer les données de ${profile.name}")
+        }
     }
 
     private fun trySetBool(target: Any, names: List<String>, value: Boolean) {
