@@ -13,14 +13,24 @@
     <path android:fillColor="#C90000" android:pathData="M256,169 A87,87 0,1 0,256 343 A87,87 0,1 0,256 169" />
     <path android:fillColor="#1A0000" android:pathData="M256,188 A68,68 0,1 0,256 324 A68,68 0,1 0,256 188" />
     <path android:fillColor="#0A0000" android:pathData="M256,230 A26,26 0,1 0,256 282 A26,26 0,1 0,256 230" />
-    <group android:pivotX="256" android:pivotY="256">
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" android:rotation="60" />
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" android:rotation="120" />
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" android:rotation="180" />
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" android:rotation="240" />
-        <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" android:rotation="300" />
-    </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="0">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="60">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="120">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="180">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="240">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
+        <group android:pivotX="256" android:pivotY="256" android:rotation="300">
+            <path android:fillColor="#0A0000" android:pathData="M256,177 C270,177 274,193 262,201 C266,192 262,185 256,185 Z" />
+        </group>
     <path android:fillColor="#66FFFFFF" android:pathData="M150,140 C183,104 235,96 271,112 C224,122 190,151 167,188 C151,180 143,158 150,140 Z" />
     <path android:fillColor="#A6FFFFFF" android:pathData="M207,210 A12,12 0,1 0,207 234 A12,12 0,1 0,207 210" />
 </vector>
