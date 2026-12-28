@@ -841,57 +841,155 @@ private fun BrowserTab(
     onAddressChange: (String) -> Unit
 ) {
     if (activeSession == null) {
-        Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        Column(
+            Modifier.fillMaxSize().background(NightSurface).padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
             PulsingChakra(size = 80, color = NarutoOrange)
             Spacer(Modifier.height(12.dp))
-            Text("🌐 Sentinelle fermée", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("🌐 Sentinelle fermée", fontSize = 20.sp, fontWeight = FontWeight.Bold, color = Color.White)
             Spacer(Modifier.height(8.dp))
-            Text("Ouvre un ninja dans l'onglet Ninjas pour te connecter à pr.social et Instagram.", fontSize = 13.sp, color = TextSecondary)
+            Text(
+                "Ouvre un ninja dans l'onglet Ninjas pour afficher sa page.",
+                fontSize = 14.sp,
+                color = TextSecondary
+            )
             Spacer(Modifier.height(16.dp))
-            Button(onClick = { manager.startOrResumeCurrent() }, colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) {
-                Text("▶ Démarrer l'automatisation")
-            }
+            Button(
+                onClick = { manager.startOrResumeCurrent() },
+                colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange, contentColor = Color.White)
+            ) { Text("▶ Démarrer l'automatisation") }
         }
         return
     }
 
-    Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                UchihaMark(size = 22)
-                Spacer(Modifier.width(6.dp))
-                Text(activeProfile?.name ?: "Sentinelle", fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                Button(onClick = { manager.startOrResumeCurrent() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) { Text("▶", fontSize = 14.sp) }
-                OutlinedButton(onClick = { manager.togglePause() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text(if (appState.isPaused.value) "▶" else "⏸", fontSize = 14.sp) }
-                OutlinedButton(onClick = { manager.stopAll() }, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)) { Text("⏹", fontSize = 14.sp) }
+    Column(
+        Modifier.fillMaxSize().background(NightSurface).padding(horizontal = 5.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp)
+    ) {
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            color = NightSurfaceVariant,
+            shape = RoundedCornerShape(14.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, CardOutline)
+        ) {
+            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                        UchihaMark(size = 28)
+                        Spacer(Modifier.width(8.dp))
+                        Column {
+                            Text(activeProfile?.name ?: "Sentinelle", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                            Text("NAVIGATEUR", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Button(
+                            onClick = { manager.startOrResumeCurrent() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange, contentColor = Color.White)
+                        ) { Text("▶", fontSize = 15.sp) }
+                        OutlinedButton(
+                            onClick = { manager.togglePause() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        ) { Text(if (appState.isPaused.value) "▶" else "Ⅱ", fontSize = 15.sp) }
+                        OutlinedButton(
+                            onClick = { manager.stopAll() },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 7.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = AkatsukiRed)
+                        ) { Text("■", fontSize = 15.sp) }
+                    }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = address,
+                        onValueChange = onAddressChange,
+                        modifier = Modifier.weight(1f),
+                        singleLine = true,
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color.White),
+                        label = { Text("Adresse du site", fontSize = 11.sp) },
+                        leadingIcon = { Text("🌐", fontSize = 15.sp) },
+                        shape = RoundedCornerShape(11.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = Color.White,
+                            unfocusedTextColor = Color.White,
+                            focusedBorderColor = ChakraBlue,
+                            unfocusedBorderColor = Color(0xFF716A80),
+                            focusedLabelColor = ChakraBlue,
+                            unfocusedLabelColor = Color(0xFFCEC8D8),
+                            cursorColor = ChakraBlue
+                        )
+                    )
+                    Button(
+                        onClick = {
+                            val value = address.trim()
+                            val url = if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
+                            activeSession.loadUri(url)
+                        },
+                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 15.dp),
+                        shape = RoundedCornerShape(11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep, contentColor = Color.White)
+                    ) { Text("Aller", fontWeight = FontWeight.Bold) }
+                }
+
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedButton(
+                        onClick = { activeSession.goBack() },
+                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("← Retour", fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { activeSession.goForward() },
+                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                    ) { Text("Suivant →", fontSize = 12.sp) }
+                    OutlinedButton(
+                        onClick = { activeSession.reload() },
+                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ChakraBlue)
+                    ) { Text("↻ Actualiser", fontSize = 12.sp) }
+                }
+                Text(
+                    appState.statusText.value,
+                    modifier = Modifier.fillMaxWidth(),
+                    fontSize = 11.sp,
+                    color = Color(0xFFD7C9FF),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
             }
         }
 
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
-            OutlinedTextField(value = address, onValueChange = onAddressChange, modifier = Modifier.weight(1f), singleLine = true, label = { Text("URL") })
-            Button(onClick = {
-                val v = address.trim()
-                val url = if (v.startsWith("http://") || v.startsWith("https://")) v else "https://$v"
-                activeSession.loadUri(url)
-            }, colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep)) { Text("Aller") }
-        }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(onClick = { activeSession.goBack() }) { Text("←") }
-            OutlinedButton(onClick = { activeSession.goForward() }) { Text("→") }
-            OutlinedButton(onClick = { activeSession.reload() }) { Text("↻") }
-            Text(appState.statusText.value, fontSize = 11.sp, color = ChakraBlue, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f).align(Alignment.CenterVertically))
-        }
-
-        AndroidView(modifier = Modifier.fillMaxWidth().weight(1f), factory = { ctx ->
-            GeckoView(ctx).also { view -> activeSession.let { view.setSession(it) } }
-        }, update = { view ->
-            if (view.getSession() !== activeSession) {
-                view.releaseSession()
-                view.setSession(activeSession)
+        AndroidView(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .clip(RoundedCornerShape(13.dp))
+                .border(1.dp, CardOutline, RoundedCornerShape(13.dp)),
+            factory = { ctx ->
+                GeckoView(ctx).also { view -> view.setSession(activeSession) }
+            },
+            update = { view ->
+                if (view.getSession() !== activeSession) {
+                    view.releaseSession()
+                    view.setSession(activeSession)
+                }
             }
-        })
+        )
     }
 }
