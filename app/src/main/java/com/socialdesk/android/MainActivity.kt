@@ -381,7 +381,7 @@ private fun DashboardTab(
                         colors = CardDefaults.cardColors(containerColor = Color(0xFF203B32))
                     ) {
                         Text(
-                            "\${appState.profiles.size} COMPTES · $activeCount ACTIFS",
+                            "${appState.profiles.size} COMPTES · $activeCount ACTIFS",
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
                             color = ChakraGreen,
                             fontSize = 10.sp,
@@ -459,7 +459,7 @@ private fun DashboardTab(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.Center
                                 ) {
-                                    Text("+\${appState.profiles.size - 5}", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                    Text("+${appState.profiles.size - 5}", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
                                     Text("autres", color = TextSecondary, fontSize = 10.sp)
                                 }
                             }
@@ -511,14 +511,14 @@ private fun DashboardTab(
                             height = 5
                         )
                         Text(
-                            "Profil \${appState.batchIndex.value} sur \${appState.batchTotal.value}",
+                            "Profil ${appState.batchIndex.value} sur ${appState.batchTotal.value}",
                             color = TextSecondary,
                             fontSize = 11.sp
                         )
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("Tâches par profil : \${appState.tasksPerProfile.value}", color = TextSecondary, fontSize = 12.sp)
-                        Text("Intervalle : \${appState.delayBetweenProfilesSec.value} s", color = TextSecondary, fontSize = 12.sp)
+                        Text("Tâches par profil : ${appState.tasksPerProfile.value}", color = TextSecondary, fontSize = 12.sp)
+                        Text("Intervalle : ${appState.delayBetweenProfilesSec.value} s", color = TextSecondary, fontSize = 12.sp)
                     }
                 }
             }
@@ -536,7 +536,7 @@ private fun DashboardTab(
                 DashboardMetricCard(
                     label = "VALIDATIONS",
                     value = appState.globalValidated.toString(),
-                    detail = "\${appState.globalVerifying} en vérification",
+                    detail = "${appState.globalVerifying} en vérification",
                     accent = ChakraBlue,
                     modifier = Modifier.weight(1f)
                 )
@@ -557,7 +557,7 @@ private fun DashboardTab(
                     }
                     Text("Espaces de navigation séparés par profil", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
                     Text("Les cookies et le stockage web restent associés à chaque profil.", color = TextSecondary, fontSize = 12.sp)
-                    Text("Profils activés : $activeCount / \${appState.profiles.size}", color = ChakraGreen, fontSize = 12.sp)
+                    Text("Profils activés : $activeCount / ${appState.profiles.size}", color = ChakraGreen, fontSize = 12.sp)
                 }
             }
         }
@@ -574,7 +574,7 @@ private fun DashboardTab(
                         Spacer(Modifier.width(8.dp))
                         Text("ACTIVITÉ RÉCENTE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                         Spacer(Modifier.weight(1f))
-                        Text("\${appState.logs.size} événements", color = TextSecondary, fontSize = 10.sp)
+                        Text("${appState.logs.size} événements", color = TextSecondary, fontSize = 10.sp)
                     }
                     if (appState.logs.isEmpty()) {
                         Text("Aucune activité enregistrée pour le moment.", color = TextSecondary, fontSize = 13.sp)
