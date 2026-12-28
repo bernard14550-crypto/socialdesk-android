@@ -94,6 +94,8 @@ private object GeckoRuntimeHolder {
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.statusBarColor = android.graphics.Color.rgb(13, 12, 18)
+        window.navigationBarColor = android.graphics.Color.rgb(13, 12, 18)
         val runtime = GeckoRuntimeHolder.get(this)
         GeckoRuntimeHolder.ensurePbnetExtension(this, runtime)
         setContent { SocialDeskBrowserApp() }
@@ -150,8 +152,8 @@ private fun SocialDeskBrowserApp() {
                                         Text("SocialDesk · Konoha", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                         Text(
                                             appState.statusText.value,
-                                            fontSize = 10.sp,
-                                            color = ChakraBlue,
+                                            fontSize = 11.sp,
+                                            color = TextSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -449,7 +451,7 @@ private fun DashboardTab(
                                     Text(
                                         if (profile.enabled) "Activé" else "Désactivé",
                                         color = if (profile.enabled) ChakraGreen else TextSecondary,
-                                        fontSize = 10.sp
+                                        fontSize = 11.sp
                                     )
                                 }
                             }
@@ -460,7 +462,7 @@ private fun DashboardTab(
                                     verticalArrangement = Arrangement.Center
                                 ) {
                                     Text("+${appState.profiles.size - 5}", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                                    Text("autres", color = TextSecondary, fontSize = 10.sp)
+                                    Text("autres", color = TextSecondary, fontSize = 11.sp)
                                 }
                             }
                         }
@@ -493,7 +495,7 @@ private fun DashboardTab(
                                 currentStatus,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                 color = if (appState.isRunning.value) ChakraGreen else TextSecondary,
-                                fontSize = 11.sp,
+                                fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -641,9 +643,9 @@ private fun DashboardMetricCard(
             Modifier.fillMaxWidth().padding(13.dp),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text(label, color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(label, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             Text(value, color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(detail, color = accent, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = accent, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
         }
     }
 }
