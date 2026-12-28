@@ -1,6 +1,9 @@
 package com.socialdesk.android
 
 import android.os.Bundle
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -258,8 +261,54 @@ private fun ProfilesTab(
     onNewProfileNameChange: (String) -> Unit,
     onAddProfile: () -> Unit,
     onRename: (SocialProfile) -> Unit
-) {
+ ) {
+    var exportProfile by remember { mutableStateOf<SocialProfile?>(null) }
+    var profileFileMessage by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/json")
+    ) { uri: Uri? ->
+        val profile = exportProfile
+        if (uri != null && profile != null) {
+            try {
+                val json = appState.exportProfileJson(profile.id)
+                    ?: error("Profil introuvable.")
+                context.contentResolver.openOutputStream(uri)?.bufferedWriter()?.use { it.write(json) }
+                    ?: error("Impossible d'écrire le fichier.")
+                profileFileMessage = "Profil « ${profile.name} » exporté."
+            } catch (e: Exception) {
+                profileFileMessage = "Échec de l'export : ${e.message ?: "erreur inconnue"}"
+            }
+        }
+        exportProfile = null
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            try {
+                val json = context.contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() }
+                    ?: error("Impossible de lire le fichier.")
+                val importedName = appState.importProfileJson(json)
+                profileFileMessage = "Profil « $importedName » importé. Reconnecte-toi dans ce nouveau profil."
+            } catch (e: Exception) {
+                profileFileMessage = "Import refusé : ${e.message ?: "fichier invalide"}"
+            }
+        }
+    }
     LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(
+                    onClick = { importLauncher.launch(arrayOf("application/json", "text/json")) },
+                    modifier = Modifier.weight(1f)
+                ) { Text("⬆ Importer un profil") }
+            }
+            profileFileMessage?.let { message ->
+                Text(message, color = TextSecondary, fontSize = 11.sp)
+            }
+        }
+
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -371,6 +420,13 @@ private fun ProfilesTab(
                         Button(onClick = { manager.openProfileForManualBrowse(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep)) { Text("Ouvrir", fontSize = 12.sp) }
                         Button(onClick = { manager.startSingleProfileAutomation(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) { Text("▶ Seul", fontSize = 12.sp) }
                         OutlinedButton(onClick = { onRename(profile) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("✏️", fontSize = 12.sp) }
+                        OutlinedButton(
+                            onClick = {
+                                exportProfile = profile
+                                exportLauncher.launch("${profile.name.replace(Regex("[^A-Za-z0-9_-]"), "_")}.json")
+                            },
+                            contentPadding = PaddingValues(vertical = 6.dp)
+                        ) { Text("⬇️", fontSize = 12.sp) }
                         OutlinedButton(onClick = { manager.deleteProfile(profile) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("🗑️", fontSize = 12.sp) }
                     }
                 }
