@@ -146,10 +146,10 @@ private fun SocialDeskBrowserApp() {
                         TopAppBar(
                             title = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
-                                    KonohaBadge(size = 32)
+                                    UchihaMark(size = 32)
                                     Spacer(Modifier.width(8.dp))
                                     Column {
-                                        Text("SocialDesk · Konoha", fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                        Text("SocialDesk · Uchiha", fontWeight = FontWeight.Bold, fontSize = 16.sp)
                                         Text(
                                             appState.statusText.value,
                                             fontSize = 11.sp,
@@ -371,7 +371,7 @@ private fun DashboardTab(
                     modifier = Modifier.fillMaxWidth().padding(16.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    KonohaBadge(size = 48)
+                    UchihaMark(size = 48)
                     Spacer(Modifier.width(12.dp))
                     Column {
                         Text("PR.SOCIAL", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
@@ -627,6 +627,21 @@ private fun DashboardTab(
 }
 
 @Composable
+private fun UchihaMark(size: Int) {
+    val shape = RoundedCornerShape(12.dp)
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(shape)
+            .background(Color(0xFF38242D))
+            .border(1.dp, CardOutline, shape),
+        contentAlignment = Alignment.Center
+    ) {
+        AkatsukiCloud(size = (size * 0.62f).toInt().coerceAtLeast(14))
+    }
+}
+
+@Composable
 private fun DashboardMetricCard(
     label: String,
     value: String,
@@ -743,7 +758,7 @@ private fun BrowserTab(
     Column(Modifier.fillMaxSize().padding(8.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                KonohaBadge(size = 22)
+                UchihaMark(size = 22)
                 Spacer(Modifier.width(6.dp))
                 Text(activeProfile?.name ?: "Sentinelle", fontWeight = FontWeight.Bold, fontSize = 14.sp)
             }
