@@ -2,7 +2,7 @@ name: Build SocialDesk APK
 
 on:
   push:
-    branches: [ "main", "master" ]
+    branches: [ "main", "master", "fix/profile-cleanup-final" ]
   pull_request:
     branches: [ "main", "master" ]
   workflow_dispatch:
