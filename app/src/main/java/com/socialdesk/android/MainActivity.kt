@@ -357,14 +357,12 @@ private fun DashboardTab(appState: AppState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AkatsukiCloud(size = 22)
                         Spacer(Modifier.width(8.dp))
-                        Text("🛡️ Protection maximale", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NarutoOrange)
+                        Text("🛡️ Protection du navigateur", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NarutoOrange)
                     }
-                    Text("• GeckoView fingerprintingProtection", fontSize = 11.sp, color = TextSecondary)
-                    Text("• User-Agent unique par ninja", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Bruit Canvas / WebGL / Audio par ninja", fontSize = 11.sp, color = TextSecondary)
-                    Text("• WebRTC & battery bloqués", fontSize = 11.sp, color = TextSecondary)
-                    Text("• hardwareConcurrency + screen uniques", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Cookies + localStorage isolés par contextId", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Protection anti-pistage GeckoView par session", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Cookies et stockage web séparés par profil", fontSize = 11.sp, color = TextSecondary)
+                    Text("• User-Agent natif, sans falsification artificielle", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Hook de monitoring limité aux sites configurés", fontSize = 11.sp, color = TextSecondary)
                 }
             }
         }
