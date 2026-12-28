@@ -1023,27 +1023,27 @@ private fun BrowserTab(
     }
 
     Column(
-        Modifier.fillMaxSize().background(NightSurface).padding(horizontal = 5.dp, vertical = 5.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp)
+        Modifier.fillMaxSize().background(Color(0xFF080A12)).padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Surface(
             modifier = Modifier.fillMaxWidth(),
-            color = NightSurfaceVariant,
-            shape = RoundedCornerShape(14.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, CardOutline)
+            color = Color(0xFF171B29),
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF68718A))
         ) {
-            Column(Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Column(Modifier.padding(horizontal = 13.dp, vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-                        UchihaMark(size = 28)
-                        Spacer(Modifier.width(8.dp))
+                        UchihaMark(size = 34)
+                        Spacer(Modifier.width(10.dp))
                         Column {
-                            Text(activeProfile?.name ?: "Sentinelle", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                            Text("NAVIGATEUR", color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            Text(activeProfile?.name ?: "Sentinelle", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                            Text("NAVIGATEUR WEB  •  GECKOVIEW", color = Color(0xFFB8C5E5), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1075,15 +1075,17 @@ private fun BrowserTab(
                         onValueChange = onAddressChange,
                         modifier = Modifier.weight(1f),
                         singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 14.sp, color = Color.White),
-                        label = { Text("Adresse du site", fontSize = 11.sp) },
+                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Medium),
+                        label = { Text("ADRESSE DU SITE", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
                         leadingIcon = { Text("🌐", fontSize = 15.sp) },
-                        shape = RoundedCornerShape(11.dp),
+                        shape = RoundedCornerShape(13.dp),
                         colors = OutlinedTextFieldDefaults.colors(
+                            focusedContainerColor = Color(0xFF090D18),
+                            unfocusedContainerColor = Color(0xFF090D18),
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
                             focusedBorderColor = ChakraBlue,
-                            unfocusedBorderColor = Color(0xFF716A80),
+                            unfocusedBorderColor = Color(0xFF8A93AA),
                             focusedLabelColor = ChakraBlue,
                             unfocusedLabelColor = Color(0xFFCEC8D8),
                             cursorColor = ChakraBlue
@@ -1125,29 +1127,42 @@ private fun BrowserTab(
                 Text(
                     appState.statusText.value,
                     modifier = Modifier.fillMaxWidth(),
-                    fontSize = 11.sp,
-                    color = Color(0xFFD7C9FF),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = Color(0xFFE1D9FF),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
 
-        AndroidView(
-            modifier = Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(13.dp))
-                .border(1.dp, CardOutline, RoundedCornerShape(13.dp)),
-            factory = { ctx ->
-                GeckoView(ctx).also { view -> view.setSession(activeSession) }
-            },
-            update = { view ->
-                if (view.getSession() !== activeSession) {
-                    view.releaseSession()
-                    view.setSession(activeSession)
+        Surface(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            color = Color(0xFF101522),
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF78849F))
+        ) {
+            Column(Modifier.fillMaxSize().padding(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 3.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text("PAGE WEB", color = Color(0xFFE8EDFA), fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("GECKOVIEW ACTIF", color = Color(0xFF70D6A1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
+                AndroidView(
+                    modifier = Modifier.fillMaxWidth().weight(1f).clip(RoundedCornerShape(11.dp))
+                        .border(1.dp, Color(0xFF59657D), RoundedCornerShape(11.dp)),
+                    factory = { ctx -> GeckoView(ctx).also { view -> view.setSession(activeSession) } },
+                    update = { view ->
+                        if (view.getSession() !== activeSession) {
+                            view.releaseSession()
+                            view.setSession(activeSession)
+                        }
+                    }
+                )
             }
-        )
+        }
     }
 }
