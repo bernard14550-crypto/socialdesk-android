@@ -18,6 +18,12 @@ import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import kotlin.random.Random
 
+enum class AutomationSpeed(val label: String, val pollingDelayMs: Long) {
+    SLOW("Lent", 2_500L),
+    NORMAL("Normal", 2_000L),
+    FAST("Rapide", 1_500L)
+}
+
 data class AutomationConfig(
     var allowFollow: Boolean = true,
     var allowLike: Boolean = false,
@@ -49,6 +55,11 @@ class AutomationController(
     private var pendingResult: CompletableDeferred<String>? = null
     private var tasksDoneThisRun: Int = 0
     private var lastTaskKind: String = "follow"
+    @Volatile private var pollingDelayMs: Long = config.taskDelayMs.coerceIn(1_500L, 5_000L)
+
+    fun updateSpeed(speed: AutomationSpeed) {
+        pollingDelayMs = speed.pollingDelayMs
+    }
 
     fun start(initialUrl: String? = null) {
         if (running) return
@@ -195,7 +206,7 @@ class AutomationController(
             }
 
             val r = evalScript("13_auto_select.js")
-            if (r == null) { delay(2000); continue }
+            if (r == null) { delay(pollingDelayMs); continue }
             when (r.optString("r")) {
                 "clicked", "continue" -> {
                     lastTaskKind = r.optString("k", lastTaskKind)
@@ -210,6 +221,7 @@ class AutomationController(
                     return
                 }
                 "open_panel" -> { return }
+                "none" -> delay(pollingDelayMs)
                 "next", "scrolled" -> delay(1500)
                 "pr_pause" -> {
                     val secs = r.optLong("pauseSeconds", 120L)
@@ -376,7 +388,7 @@ class AutomationController(
             waitIfPaused()
             if (!running) return
             val r = evalScript("11_auto_verify.js")
-            if (r == null) { delay(2000); continue }
+            if (r == null) { delay(pollingDelayMs); continue }
             when (r.optString("r")) {
                 "clicked_verify" -> {
                     lastTaskKind = r.optString("k", lastTaskKind)
@@ -412,7 +424,7 @@ class AutomationController(
                     delay(3000)
                 }
                 "kept_task" -> { verifyMode = "click"; return }
-                "none" -> { delay(2000); verifyMode = "click"; evalRaw("window.__pbVerifyMode='click';") }
+                "none" -> { delay(pollingDelayMs); verifyMode = "click"; evalRaw("window.__pbVerifyMode='click';") }
                 else -> delay(2000)
             }
         }
