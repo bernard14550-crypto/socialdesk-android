@@ -28,7 +28,7 @@ fun MetricsGraph(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = label, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(text = label, color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
             Text(text = valueText, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         }
         Spacer(Modifier.height(4.dp))
@@ -41,7 +41,7 @@ fun MetricsGraph(
 
             for (i in 0..3) {
                 val y = pad + chartH * i / 3f
-                drawLine(color = Color(0xFF2A3441), start = Offset(pad, y), end = Offset(w - pad, y), strokeWidth = 1.dp.toPx())
+                drawLine(color = CardOutline, start = Offset(pad, y), end = Offset(w - pad, y), strokeWidth = 1.dp.toPx())
             }
 
             if (samples.size >= 2) {
