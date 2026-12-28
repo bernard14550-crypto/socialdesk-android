@@ -2,14 +2,17 @@ package com.socialdesk.android
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -28,51 +31,72 @@ fun MetricsGraph(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            Text(text = label, color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-            Text(text = valueText, color = color, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(text = label, color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(text = valueText, color = color, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
-        Spacer(Modifier.height(4.dp))
-        Canvas(modifier = Modifier.fillMaxWidth().height(72.dp)) {
+        Spacer(Modifier.height(6.dp))
+        Canvas(
+            modifier = Modifier.fillMaxWidth().height(94.dp).clip(RoundedCornerShape(12.dp))
+        ) {
             val w = size.width
             val h = size.height
-            val pad = 4.dp.toPx()
-            val chartH = h - pad * 2
-            val chartW = w - pad * 2
+            val padX = 7.dp.toPx()
+            val padY = 8.dp.toPx()
+            val chartH = h - padY * 2
+            val chartW = w - padX * 2
+            val safeMax = max.coerceAtLeast(1f)
 
-            for (i in 0..3) {
-                val y = pad + chartH * i / 3f
-                drawLine(color = Color(0xFF2A3441), start = Offset(pad, y), end = Offset(w - pad, y), strokeWidth = 1.dp.toPx())
+            drawRoundRect(
+                brush = Brush.verticalGradient(
+                    listOf(color.copy(alpha = 0.10f), Color(0xFF111522).copy(alpha = 0.2f))
+                ),
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(12.dp.toPx())
+            )
+
+            for (i in 0..4) {
+                val y = padY + chartH * i / 4f
+                drawLine(
+                    color = Color.White.copy(alpha = if (i == 4) 0.16f else 0.07f),
+                    start = Offset(padX, y),
+                    end = Offset(w - padX, y),
+                    strokeWidth = 1.dp.toPx()
+                )
             }
 
-            if (samples.size >= 2) {
-                val step = chartW / (samples.size - 1).coerceAtLeast(1)
-                val path = Path()
-                val fillPath = Path()
-                var lastX = pad
-                var lastY = h - pad
-                samples.forEachIndexed { i, v ->
-                    val norm = (v.coerceIn(0f, max) / max)
-                    val x = pad + step * i
-                    val y = h - pad - chartH * norm
-                    if (i == 0) {
-                        path.moveTo(x, y)
-                        fillPath.moveTo(x, h - pad)
-                        fillPath.lineTo(x, y)
-                    } else {
-                        path.lineTo(x, y)
-                        fillPath.lineTo(x, y)
-                    }
-                    lastX = x
-                    lastY = y
+            val valid = samples.mapIndexedNotNull { index, value ->
+                if (value < 0f || !value.isFinite()) null
+                else {
+                    val x = if (samples.size <= 1) w - padX else padX + chartW * index / (samples.size - 1).toFloat()
+                    val y = h - padY - chartH * (value.coerceIn(0f, safeMax) / safeMax)
+                    Offset(x, y)
                 }
-                fillPath.lineTo(lastX, h - pad)
-                fillPath.close()
+            }
+
+            if (valid.size >= 2) {
+                val line = Path().apply {
+                    moveTo(valid.first().x, valid.first().y)
+                    valid.drop(1).forEach { lineTo(it.x, it.y) }
+                }
+                val fill = Path().apply {
+                    moveTo(valid.first().x, h - padY)
+                    lineTo(valid.first().x, valid.first().y)
+                    valid.drop(1).forEach { lineTo(it.x, it.y) }
+                    lineTo(valid.last().x, h - padY)
+                    close()
+                }
                 drawPath(
-                    path = fillPath,
-                    brush = Brush.verticalGradient(listOf(color.copy(alpha = 0.35f), color.copy(alpha = 0.0f)))
+                    path = fill,
+                    brush = Brush.verticalGradient(
+                        listOf(color.copy(alpha = 0.30f), color.copy(alpha = 0.015f))
+                    )
                 )
-                drawPath(path = path, color = color, style = Stroke(width = 2.dp.toPx()))
-                drawCircle(color = color, radius = 3.dp.toPx(), center = Offset(lastX, lastY))
+                drawPath(path = line, color = color.copy(alpha = 0.22f), style = Stroke(width = 9.dp.toPx(), cap = StrokeCap.Round))
+                drawPath(path = line, color = color, style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round))
+                drawCircle(color = color.copy(alpha = 0.22f), radius = 8.dp.toPx(), center = valid.last())
+                drawCircle(color = color, radius = 3.4.dp.toPx(), center = valid.last())
+            } else if (valid.size == 1) {
+                drawCircle(color = color.copy(alpha = 0.22f), radius = 8.dp.toPx(), center = valid.first())
+                drawCircle(color = color, radius = 3.4.dp.toPx(), center = valid.first())
             }
         }
     }

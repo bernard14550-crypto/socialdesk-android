@@ -27,6 +27,12 @@ class BatchAutomationManager(
     private var currentController: AutomationController? = null
     private var profileDone: CompletableDeferred<Unit>? = null
     private var lastUrl: String = "https://pr.social/tasks"
+    private var selectedSpeed: AutomationSpeed = AutomationSpeed.NORMAL
+
+    fun setAutomationSpeed(speed: AutomationSpeed) {
+        selectedSpeed = speed
+        currentController?.updateSpeed(speed)
+    }
 
     fun openProfileForManualBrowse(profile: SocialProfile) {
         batchJob?.cancel()
@@ -95,7 +101,8 @@ class BatchAutomationManager(
             config = AutomationConfig(
                 allowFollow = true,
                 allowLike = false,
-                maxTasksPerRun = appState.tasksPerProfile.value
+                maxTasksPerRun = appState.tasksPerProfile.value,
+                taskDelayMs = selectedSpeed.pollingDelayMs
             ),
             onStatus = { msg ->
                 appState.statusText.value = msg

@@ -19,19 +19,21 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-val NarutoOrange = Color(0xFFFF6B1A)
-val NarutoOrangeDeep = Color(0xFFE55100)
-val ChakraBlue = Color(0xFF00C2FF)
-val ChakraBlueDeep = Color(0xFF0288D1)
-val ChakraYellow = Color(0xFFFFD700)
-val AkatsukiRed = Color(0xFFE63946)
-val AkatsukiRedDeep = Color(0xFFB71C1C)
-val NightSky = Color(0xFF0B0E14)
-val NightSurface = Color(0xFF141A24)
-val NightSurfaceVariant = Color(0xFF1E2633)
-val TextPrimary = Color(0xFFF5F5F5)
-val TextSecondary = Color(0xFFB0BEC5)
-val ChakraGreen = Color(0xFF00E676)
+// Palette Uchiha douce : tons assourdis, contraste lisible et accents moins agressifs.
+val NarutoOrange = Color(0xFFD06B72)
+val NarutoOrangeDeep = Color(0xFF713640)
+val ChakraBlue = Color(0xFF91AFC3)
+val ChakraBlueDeep = Color(0xFF4D6C81)
+val ChakraYellow = Color(0xFFD6B97F)
+val AkatsukiRed = Color(0xFFCF6873)
+val AkatsukiRedDeep = Color(0xFF713640)
+val NightSky = Color(0xFF0D0C12)
+val NightSurface = Color(0xFF191820)
+val NightSurfaceVariant = Color(0xFF24222B)
+val TextPrimary = Color(0xFFF0EDF0)
+val TextSecondary = Color(0xFFB8B1BA)
+val ChakraGreen = Color(0xFF70C7A1)
+val CardOutline = Color(0xFF39343F)
 
 val NarutoDarkScheme = darkColorScheme(
     primary = NarutoOrange,
@@ -54,15 +56,15 @@ val NarutoDarkScheme = darkColorScheme(
     onSurfaceVariant = TextSecondary,
     error = AkatsukiRed,
     onError = Color.White,
-    outline = Color(0xFF3A4556)
+    outline = CardOutline
 )
 
 val ChakraGradient = Brush.linearGradient(listOf(ChakraBlue, NarutoOrange))
 val AkatsukiGradient = Brush.linearGradient(listOf(AkatsukiRed, AkatsukiRedDeep))
 val KonohaGradient = Brush.linearGradient(listOf(NarutoOrange, ChakraYellow))
-val NightGradient = Brush.verticalGradient(listOf(NightSky, Color(0xFF1A1F2E)))
+val NightGradient = Brush.verticalGradient(listOf(NightSky, Color(0xFF191720)))
 
-val NinjaShape: Shape = RoundedCornerShape(18.dp)
+val NinjaShape: Shape = RoundedCornerShape(20.dp)
 val ScrollShape: Shape = RoundedCornerShape(6.dp)
 
 @Composable
@@ -96,7 +98,7 @@ fun ChakraBar(progress: Float, modifier: Modifier = Modifier, height: Int = 6) {
             .fillMaxWidth()
             .height(height.dp)
             .clip(RoundedCornerShape(3.dp))
-            .background(Color(0xFF1F2630))
+            .background(Color(0xFF302C36))
     ) {
         Box(
             modifier = Modifier
