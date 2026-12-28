@@ -153,7 +153,7 @@ class AppState(private val context: Context) {
     fun addProfile(name: String) {
         val clean = name.trim()
         if (clean.isEmpty() || profiles.any { it.name.equals(clean, true) }) return
-        val id = "sd_" + java.util.UUID.randomUUID().toString().take(8)
+        val id = "sd_" + java.util.UUID.randomUUID().toString()
         profiles.add(SocialProfile(id, clean, true))
         ensureStats(id)
         save()
