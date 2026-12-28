@@ -488,13 +488,21 @@ private fun DashboardTab(
                         Card(
                             shape = RoundedCornerShape(50),
                             colors = CardDefaults.cardColors(
-                                containerColor = if (appState.isRunning.value) Color(0xFF203B32) else Color(0xFF302D37)
+                                containerColor = when {
+                                    appState.isRunning.value && appState.isPaused.value -> Color(0xFF413528)
+                                    appState.isRunning.value -> Color(0xFF203B32)
+                                    else -> Color(0xFF302D37)
+                                }
                             )
                         ) {
                             Text(
                                 currentStatus,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = if (appState.isRunning.value) ChakraGreen else TextSecondary,
+                                color = when {
+                                    appState.isPaused.value -> ChakraYellow
+                                    appState.isRunning.value -> ChakraGreen
+                                    else -> TextSecondary
+                                },
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.SemiBold
                             )
