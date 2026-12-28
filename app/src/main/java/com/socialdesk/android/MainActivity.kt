@@ -4,15 +4,20 @@ import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -104,7 +109,7 @@ private fun SocialDeskBrowserApp() {
 
     var activeSession by remember { mutableStateOf<GeckoSession?>(null) }
     var activeProfile by remember { mutableStateOf<SocialProfile?>(null) }
-    var selectedTab by remember { mutableIntStateOf(0) }
+    var selectedTab by remember { mutableIntStateOf(1) }
     var address by remember { mutableStateOf("https://pr.social/tasks") }
     var renameTarget by remember { mutableStateOf<SocialProfile?>(null) }
     var renameValue by remember { mutableStateOf("") }
@@ -170,18 +175,25 @@ private fun SocialDeskBrowserApp() {
                         )
                     },
                     bottomBar = {
-                        NavigationBar(containerColor = NightSurface.copy(alpha = 0.95f)) {
-                            NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, icon = { Text("👤") }, label = { Text("Ninjas") })
-                            NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, icon = { Text("📜") }, label = { Text("Parchemin") })
-                            NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, icon = { Text("⚡") }, label = { Text("Chakra") })
-                            NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, icon = { Text("🌐") }, label = { Text("Sentinelle") })
+                        NavigationBar(containerColor = NightSurface.copy(alpha = 0.98f)) {
+                            val navColors = NavigationBarItemDefaults.colors(
+                                selectedIconColor = AkatsukiRed,
+                                selectedTextColor = AkatsukiRed,
+                                indicatorColor = Color(0xFF3A2932),
+                                unselectedIconColor = TextSecondary,
+                                unselectedTextColor = TextSecondary
+                            )
+                            NavigationBarItem(selected = selectedTab == 1, onClick = { selectedTab = 1 }, colors = navColors, icon = { Text("▦") }, label = { Text("Tableau") })
+                            NavigationBarItem(selected = selectedTab == 0, onClick = { selectedTab = 0 }, colors = navColors, icon = { Text("👤") }, label = { Text("Ninjas") })
+                            NavigationBarItem(selected = selectedTab == 2, onClick = { selectedTab = 2 }, colors = navColors, icon = { Text("⚡") }, label = { Text("Système") })
+                            NavigationBarItem(selected = selectedTab == 3, onClick = { selectedTab = 3 }, colors = navColors, icon = { Text("🌐") }, label = { Text("Navigateur") })
                         }
                     }
                 ) { padding ->
                     Box(Modifier.padding(padding).fillMaxSize()) {
                         when (selectedTab) {
                             0 -> ProfilesTab(appState, manager, newProfileName, { newProfileName = it }, { appState.addProfile(newProfileName); newProfileName = "" }, { p -> renameTarget = p; renameValue = p.name })
-                            1 -> DashboardTab(appState)
+                            1 -> DashboardTab(appState, manager, onOpenProfiles = { selectedTab = 0 })
                             2 -> SystemTab(samples)
                             else -> BrowserTab(appState, manager, activeSession, activeProfile, address, { address = it })
                         }
@@ -330,70 +342,311 @@ private fun ProfilesTab(
 }
 
 @Composable
-private fun DashboardTab(appState: AppState) {
-    LazyColumn(modifier = Modifier.fillMaxSize().padding(12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+private fun DashboardTab(
+    appState: AppState,
+    manager: BatchAutomationManager,
+    onOpenProfiles: () -> Unit
+) {
+    val activeCount = appState.profiles.count { it.enabled }
+    val currentStatus = when {
+        appState.isRunning.value && appState.isPaused.value -> "En pause"
+        appState.batchMode.value -> "Traitement séquentiel"
+        appState.isRunning.value -> "En cours"
+        else -> "En attente"
+    }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = NinjaShape, colors = CardDefaults.cardColors(containerColor = NarutoOrangeDeep)) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        KonohaBadge(size = 26)
-                        Spacer(Modifier.width(8.dp))
-                        Text("📜 Parchemin global", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = Color.White)
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                shape = NinjaShape,
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    KonohaBadge(size = 48)
+                    Spacer(Modifier.width(12.dp))
+                    Column {
+                        Text("PR.SOCIAL", color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 20.sp)
+                        Text("UCHIHA PROTOCOL", color = TextSecondary, fontSize = 10.sp, letterSpacing = 1.2.sp)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        GlobalStat("Solde", "$" + "%.2f".format(appState.globalBalance), ChakraYellow)
-                        GlobalStat("Validées", appState.globalValidated.toString(), ChakraGreen)
-                        GlobalStat("En vérif.", appState.globalVerifying.toString(), ChakraBlue)
-                        GlobalStat("Rejetées", appState.globalRejected.toString(), Color(0xFFFFCDD2))
+                    Spacer(Modifier.weight(1f))
+                    Card(
+                        shape = RoundedCornerShape(50),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF203B32))
+                    ) {
+                        Text(
+                            "\${appState.profiles.size} COMPTES · $activeCount ACTIFS",
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                            color = ChakraGreen,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     }
-                    Text("Gain aujourd'hui : $${"%.2f".format(appState.globalTodayGain)}", fontSize = 12.sp, color = Color.White.copy(alpha = 0.9f))
                 }
             }
         }
 
         item {
-            Card(modifier = Modifier.fillMaxWidth(), shape = NinjaShape, colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant)) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                shape = NinjaShape,
+                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.96f))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("PROFILS ACTIFS ($activeCount)", color = TextSecondary, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = onOpenProfiles, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                            Text("Voir tout", color = AkatsukiRed, fontSize = 12.sp)
+                        }
+                    }
+                    if (appState.profiles.isEmpty()) {
+                        Text("Aucun profil pour le moment.", color = TextSecondary, fontSize = 13.sp)
+                    } else {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(18.dp)
+                        ) {
+                            appState.profiles.take(5).forEach { profile ->
+                                val isCurrent = appState.currentProfileId.value == profile.id
+                                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.width(66.dp)) {
+                                    Box(contentAlignment = Alignment.BottomEnd) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(58.dp)
+                                                .clip(CircleShape)
+                                                .background(if (isCurrent) Color(0xFF422A35) else Color(0xFF302D37))
+                                                .border(
+                                                    width = if (isCurrent) 2.dp else 1.dp,
+                                                    color = if (isCurrent) AkatsukiRed else CardOutline,
+                                                    shape = CircleShape
+                                                ),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                profile.name.trim().take(1).uppercase(),
+                                                color = TextPrimary,
+                                                fontSize = 20.sp,
+                                                fontWeight = FontWeight.Bold
+                                            )
+                                        }
+                                        Box(
+                                            Modifier
+                                                .size(13.dp)
+                                                .clip(CircleShape)
+                                                .background(if (profile.enabled) ChakraGreen else ChakraYellow)
+                                                .border(2.dp, NightSurfaceVariant, CircleShape)
+                                        )
+                                    }
+                                    Spacer(Modifier.height(6.dp))
+                                    Text(profile.name, color = TextPrimary, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                    Text(
+                                        if (profile.enabled) "Activé" else "Désactivé",
+                                        color = if (profile.enabled) ChakraGreen else TextSecondary,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                            }
+                            if (appState.profiles.size > 5) {
+                                Column(
+                                    modifier = Modifier.width(66.dp).height(84.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
+                                ) {
+                                    Text("+\${appState.profiles.size - 5}", color = TextPrimary, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                                    Text("autres", color = TextSecondary, fontSize = 10.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                shape = NinjaShape,
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+            ) {
+                Column(Modifier.padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AkatsukiCloud(size = 22)
                         Spacer(Modifier.width(8.dp))
-                        Text("🛡️ Protection du navigateur", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NarutoOrange)
+                        Column(Modifier.weight(1f)) {
+                            Text("ACTIVITÉ DU SYSTÈME", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                            Text("Suivi des sessions", color = TextPrimary, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        }
+                        Card(
+                            shape = RoundedCornerShape(50),
+                            colors = CardDefaults.cardColors(
+                                containerColor = if (appState.isRunning.value) Color(0xFF203B32) else Color(0xFF302D37)
+                            )
+                        ) {
+                            Text(
+                                currentStatus,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                color = if (appState.isRunning.value) ChakraGreen else TextSecondary,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
                     }
-                    Text("• Protection anti-pistage GeckoView par session", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Cookies et stockage web séparés par profil", fontSize = 11.sp, color = TextSecondary)
-                    Text("• User-Agent natif, sans falsification artificielle", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Hook de monitoring limité aux sites configurés", fontSize = 11.sp, color = TextSecondary)
+                    Text(
+                        appState.statusText.value,
+                        color = TextSecondary,
+                        fontSize = 13.sp,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (appState.batchMode.value && appState.batchTotal.value > 0) {
+                        ChakraBar(
+                            progress = appState.batchIndex.value.toFloat() / appState.batchTotal.value.toFloat(),
+                            height = 5
+                        )
+                        Text(
+                            "Profil \${appState.batchIndex.value} sur \${appState.batchTotal.value}",
+                            color = TextSecondary,
+                            fontSize = 11.sp
+                        )
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text("Tâches par profil : \${appState.tasksPerProfile.value}", color = TextSecondary, fontSize = 12.sp)
+                        Text("Intervalle : \${appState.delayBetweenProfilesSec.value} s", color = TextSecondary, fontSize = 12.sp)
+                    }
                 }
             }
         }
 
-        item { Text("📋 Statistiques par ninja", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DashboardMetricCard(
+                    label = "SOLDE TOTAL",
+                    value = "$" + "%.2f".format(appState.globalBalance),
+                    detail = "Tous les profils",
+                    accent = ChakraGreen,
+                    modifier = Modifier.weight(1f)
+                )
+                DashboardMetricCard(
+                    label = "VALIDATIONS",
+                    value = appState.globalValidated.toString(),
+                    detail = "\${appState.globalVerifying} en vérification",
+                    accent = ChakraBlue,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+        }
 
-        items(appState.profiles, key = { "dash_" + it.id }) { profile ->
-            val st = appState.getStats(profile.id)
-            Card(modifier = Modifier.fillMaxWidth(), shape = NinjaShape, colors = CardDefaults.cardColors(containerColor = NightSurface)) {
-                Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text(profile.name, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                        Text("$${"%.2f".format(st.balance)}", color = ChakraGreen, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                shape = NinjaShape,
+                colors = CardDefaults.cardColors(containerColor = NightSurfaceVariant.copy(alpha = 0.96f))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        AkatsukiCloud(size = 20)
+                        Spacer(Modifier.width(8.dp))
+                        Text("PROTECTION & STOCKAGE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     }
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                        Text("✅ ${st.validated}", fontSize = 11.sp)
-                        Text("⏳ ${st.verifying}", fontSize = 11.sp)
-                        Text("❌ ${st.rejected}", fontSize = 11.sp)
-                        Text("🎯 ${st.tasksDoneTotal}", fontSize = 11.sp)
+                    Text("Espaces de navigation séparés par profil", color = TextPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+                    Text("Les cookies et le stockage web restent associés à chaque profil.", color = TextSecondary, fontSize = 12.sp)
+                    Text("Profils activés : $activeCount / \${appState.profiles.size}", color = ChakraGreen, fontSize = 12.sp)
+                }
+            }
+        }
+
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth().border(1.dp, CardOutline, NinjaShape),
+                shape = NinjaShape,
+                colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.96f))
+            ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("≋", color = AkatsukiRed, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("ACTIVITÉ RÉCENTE", color = TextSecondary, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Spacer(Modifier.weight(1f))
+                        Text("\${appState.logs.size} événements", color = TextSecondary, fontSize = 10.sp)
+                    }
+                    if (appState.logs.isEmpty()) {
+                        Text("Aucune activité enregistrée pour le moment.", color = TextSecondary, fontSize = 13.sp)
+                    } else {
+                        appState.logs.take(5).forEachIndexed { index, log ->
+                            Text(
+                                log,
+                                color = TextPrimary.copy(alpha = 0.88f),
+                                fontSize = 12.sp,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            if (index < appState.logs.take(5).lastIndex) {
+                                Divider(color = CardOutline.copy(alpha = 0.7f), thickness = 1.dp)
+                            }
+                        }
                     }
                 }
             }
         }
 
-        item { Text("📝 Journal récent", fontWeight = FontWeight.Bold, fontSize = 15.sp) }
-        items(appState.logs.take(20)) { log ->
-            Text(text = log, fontSize = 11.sp, color = TextSecondary)
+        item {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Button(
+                    onClick = {
+                        if (appState.isPaused.value) manager.startOrResumeCurrent()
+                        else manager.togglePause()
+                    },
+                    enabled = appState.isRunning.value,
+                    modifier = Modifier.weight(1.2f).height(48.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = AkatsukiRedDeep, contentColor = Color.White),
+                    shape = RoundedCornerShape(14.dp)
+                ) {
+                    Text(if (appState.isPaused.value) "▶  Reprendre" else "Ⅱ  Pause", fontWeight = FontWeight.SemiBold)
+                }
+                OutlinedButton(
+                    onClick = { manager.stopAll() },
+                    enabled = appState.isRunning.value || appState.currentProfileId.value != null,
+                    modifier = Modifier.weight(0.8f).height(48.dp),
+                    shape = RoundedCornerShape(14.dp),
+                    colors = ButtonDefaults.outlinedButtonColors(contentColor = AkatsukiRed)
+                ) {
+                    Text("■  Arrêter", fontWeight = FontWeight.SemiBold)
+                }
+            }
         }
     }
 }
 
+@Composable
+private fun DashboardMetricCard(
+    label: String,
+    value: String,
+    detail: String,
+    accent: Color,
+    modifier: Modifier = Modifier
+) {
+    Card(
+        modifier = modifier.border(1.dp, CardOutline, NinjaShape),
+        shape = NinjaShape,
+        colors = CardDefaults.cardColors(containerColor = NightSurface.copy(alpha = 0.97f))
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(label, color = TextSecondary, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(value, color = TextPrimary, fontSize = 23.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Text(detail, color = accent, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+    }
+}
 @Composable
 private fun SystemTab(samples: List<SystemSample>) {
     val ramSamples = samples.map { it.appRamMb }
