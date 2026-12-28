@@ -68,12 +68,10 @@ class BatchAutomationManager(
         val profile = appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }
             ?: appState.profiles.firstOrNull { it.enabled }
             ?: return
-
         if (currentSession == null) {
             startSingleProfileAutomation(profile)
             return
         }
-
         val existing = currentController
         if (existing != null) {
             if (appState.isPaused.value) {
@@ -106,9 +104,7 @@ class BatchAutomationManager(
                     it.copy(lastStatus = msg, lastUpdate = System.currentTimeMillis())
                 }
             },
-            onStatsUpdate = { json ->
-                applyStatsJson(profile.id, json)
-            },
+            onStatsUpdate = { json -> applyStatsJson(profile.id, json) },
             onTaskConfirmed = { _ ->
                 appState.updateStats(profile.id) {
                     it.copy(
@@ -118,17 +114,13 @@ class BatchAutomationManager(
                     )
                 }
             },
-            onRunLimitReached = {
-                if (profileDone?.isCompleted == false) profileDone?.complete(Unit)
-            },
+            onRunLimitReached = { if (profileDone?.isCompleted == false) profileDone?.complete(Unit) },
             onLoginRequired = {
                 appState.updateStats(profile.id) { it.copy(lastStatus = "Login requis") }
                 appState.addLog("[${profile.name}] 🔑 Login requis")
                 if (profileDone?.isCompleted == false) profileDone?.complete(Unit)
             },
-            onUrlChanged = { url ->
-                lastUrl = url
-            }
+            onUrlChanged = { url -> lastUrl = url }
         )
         currentController = controller
         controller.start(initialUrl = lastUrl)
@@ -202,7 +194,6 @@ class BatchAutomationManager(
     private suspend fun runOneProfileSequential(profile: SocialProfile, isBatch: Boolean) {
         profileDone = CompletableDeferred()
         closeCurrent()
-
         appState.updateStats(profile.id) { it.copy(tasksDoneThisRun = 0) }
 
         val session = createSession(profile)
@@ -216,32 +207,43 @@ class BatchAutomationManager(
         startControllerOnCurrentSession(profile)
         session.loadUri(lastUrl)
 
-        val timeoutMs = if (isBatch) {
-            maxOf(180_000L, appState.tasksPerProfile.value * 90_000L)
-        } else {
-            Long.MAX_VALUE
-        }
-
+        val timeoutMs = if (isBatch) maxOf(180_000L, appState.tasksPerProfile.value * 90_000L) else Long.MAX_VALUE
         if (timeoutMs < Long.MAX_VALUE) {
             withTimeoutOrNull(timeoutMs) { profileDone?.await() }
         } else {
             profileDone?.await()
         }
-
         currentController?.stop()
         currentController = null
         closeCurrent()
     }
 
+    // === SESSION RENFORCÉE : UA unique + protection maximale ===
     private fun createSession(profile: SocialProfile): GeckoSession {
-        val settings = GeckoSessionSettings.Builder()
+        val ua = ProfileFingerprint.buildUserAgent(profile.id)
+        val builder = GeckoSessionSettings.Builder()
             .contextId(profile.id)
             .usePrivateMode(false)
             .useTrackingProtection(true)
-            .build()
+            .userAgentOverride(ua)
+        // Flag optionnels via réflexion pour ne jamais casser le build
+        trySetBool(builder, listOf("suspendMediaWhenInactive", "setSuspendMediaWhenInactive"), true)
+        trySetBool(builder, listOf("allowJavascript", "setAllowJavascript"), true)
+        val settings = builder.build()
         val session = GeckoSession(settings)
         session.open(runtime)
+        Log.d("SD-Batch", "Session ${profile.name} -> UA=$ua")
         return session
+    }
+
+    private fun trySetBool(target: Any, names: List<String>, value: Boolean) {
+        for (n in names) {
+            try {
+                val m = target.javaClass.getMethod(n, Boolean::class.javaPrimitiveType)
+                m.invoke(target, value)
+                return
+            } catch (_: Throwable) {}
+        }
     }
 
     private fun closeCurrent() {
@@ -255,27 +257,13 @@ class BatchAutomationManager(
     private fun applyStatsJson(profileId: String, json: JSONObject) {
         appState.updateStats(profileId) { st ->
             var s = st
-            if (json.has("balance") && !json.isNull("balance")) {
-                s = s.copy(balance = json.optDouble("balance", s.balance))
-            }
-            if (json.has("validated") && !json.isNull("validated")) {
-                s = s.copy(validated = json.optInt("validated", s.validated))
-            }
-            if (json.has("verifying") && !json.isNull("verifying")) {
-                s = s.copy(verifying = json.optInt("verifying", s.verifying))
-            }
-            if (json.has("rejected") && !json.isNull("rejected")) {
-                s = s.copy(rejected = json.optInt("rejected", s.rejected))
-            }
-            if (json.has("in_progress") && !json.isNull("in_progress")) {
-                s = s.copy(inProgress = json.optInt("in_progress", s.inProgress))
-            }
-            if (json.has("gain") && !json.isNull("gain")) {
-                s = s.copy(todayGain = json.optDouble("gain", s.todayGain))
-            }
-            if (json.has("count") && !json.isNull("count")) {
-                s = s.copy(todayCount = json.optInt("count", s.todayCount))
-            }
+            if (json.has("balance") && !json.isNull("balance")) s = s.copy(balance = json.optDouble("balance", s.balance))
+            if (json.has("validated") && !json.isNull("validated")) s = s.copy(validated = json.optInt("validated", s.validated))
+            if (json.has("verifying") && !json.isNull("verifying")) s = s.copy(verifying = json.optInt("verifying", s.verifying))
+            if (json.has("rejected") && !json.isNull("rejected")) s = s.copy(rejected = json.optInt("rejected", s.rejected))
+            if (json.has("in_progress") && !json.isNull("in_progress")) s = s.copy(inProgress = json.optInt("in_progress", s.inProgress))
+            if (json.has("gain") && !json.isNull("gain")) s = s.copy(todayGain = json.optDouble("gain", s.todayGain))
+            if (json.has("count") && !json.isNull("count")) s = s.copy(todayCount = json.optInt("count", s.todayCount))
             s.copy(lastUpdate = System.currentTimeMillis())
         }
     }

@@ -32,27 +32,24 @@ fun AutomationFloatingBubble(
     var expanded by remember { mutableStateOf(false) }
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset(0f, 0f)) }
 
-    val profileName = appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }?.name ?: "Batch"
+    val profileName = appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }?.name ?: "Équipe Ninja"
     val isRunning = appState.isRunning.value
     val isPaused = appState.isPaused.value
 
-    val bubbleBrush = when {
-        isPaused -> Brush.linearGradient(listOf(Color(0xFFFF9800), Color(0xFFFF5722)))
-        isRunning -> Brush.linearGradient(listOf(Color(0xFF00C853), Color(0xFF00BFA5)))
-        else -> Brush.linearGradient(listOf(Color(0xFF2979FF), Color(0xFF00B0FF)))
-    }
-
-    Box(
-        modifier = Modifier
-            .offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }
-    ) {
+    Box(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }) {
         if (!expanded) {
             Box(
                 modifier = Modifier
-                    .size(68.dp)
+                    .size(78.dp)
                     .clip(CircleShape)
-                    .background(bubbleBrush)
-                    .border(2.dp, Color.White.copy(alpha = 0.7f), CircleShape)
+                    .background(
+                        when {
+                            isPaused -> AkatsukiGradient
+                            isRunning -> ChakraGradient
+                            else -> KonohaGradient
+                        }
+                    )
+                    .border(2.dp, Color.White.copy(alpha = 0.75f), CircleShape)
                     .clickable { expanded = true }
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
@@ -64,13 +61,13 @@ fun AutomationFloatingBubble(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
-                        text = if (isPaused) "⏸" else if (isRunning) "▶" else "●",
+                        text = if (isPaused) "⏸" else if (isRunning) "⚡" else "🍥",
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "$" + String.format("%.2f", appState.globalBalance),
+                        text = "$" + "%.2f".format(appState.globalBalance),
                         color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold
@@ -80,51 +77,38 @@ fun AutomationFloatingBubble(
         } else {
             Card(
                 modifier = Modifier
-                    .width(270.dp)
+                    .width(280.dp)
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
                             offset += dragAmount
                         }
                     },
-                shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF161B22)),
-                elevation = CardDefaults.cardElevation(10.dp)
+                shape = RoundedCornerShape(20.dp),
+                colors = CardDefaults.cardColors(containerColor = NightSurface),
+                elevation = CardDefaults.cardElevation(12.dp)
             ) {
-                Column(
-                    modifier = Modifier.padding(12.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = profileName,
-                                color = Color(0xFFE6EDF3),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 14.sp
-                            )
-                            Text(
-                                text = appState.statusText.value.take(28),
-                                color = Color(0xFF9DA7B3),
-                                fontSize = 11.sp
-                            )
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            PulsingChakra(size = 26, color = if (isPaused) AkatsukiRed else if (isRunning) ChakraBlue else NarutoOrange)
+                            Spacer(Modifier.width(8.dp))
+                            Column {
+                                Text(profileName, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                                Text(appState.statusText.value.take(28), color = TextSecondary, fontSize = 10.sp)
+                            }
                         }
-                        Text(
-                            text = "▾",
-                            color = Color.White,
-                            fontSize = 20.sp,
-                            modifier = Modifier.clickable { expanded = false }
-                        )
+                        Text("▾", color = Color.White, fontSize = 22.sp, modifier = Modifier.clickable { expanded = false })
                     }
 
                     if (appState.batchMode.value) {
                         Text(
-                            text = "Batch ${appState.batchIndex.value}/${appState.batchTotal.value}",
-                            color = Color(0xFF00D1B2),
+                            "🍥 Batch ${appState.batchIndex.value}/${appState.batchTotal.value}",
+                            color = NarutoOrange,
                             fontSize = 12.sp,
                             fontWeight = FontWeight.SemiBold
                         )
@@ -134,47 +118,35 @@ fun AutomationFloatingBubble(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        StatMini("Solde", "$" + String.format("%.2f", appState.globalBalance))
-                        StatMini("Validées", appState.globalValidated.toString())
-                        StatMini("En cours", appState.globalVerifying.toString())
+                        StatMini("Solde", "$" + "%.2f".format(appState.globalBalance), ChakraGreen)
+                        StatMini("Validées", appState.globalValidated.toString(), ChakraBlue)
+                        StatMini("En cours", appState.globalVerifying.toString(), ChakraYellow)
                     }
 
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         Button(
-                            onClick = {
-                                if (isRunning && !isPaused) onTogglePause() else onPlay()
-                            },
+                            onClick = { if (isRunning && !isPaused) onTogglePause() else onPlay() },
                             modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text(if (isRunning && !isPaused) "⏸" else "▶", fontSize = 16.sp)
-                        }
+                            contentPadding = PaddingValues(vertical = 6.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)
+                        ) { Text(if (isRunning && !isPaused) "⏸" else "▶", fontSize = 16.sp) }
                         OutlinedButton(
                             onClick = onTogglePause,
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("⏸", fontSize = 16.sp)
-                        }
+                        ) { Text("⏸", fontSize = 16.sp) }
                         OutlinedButton(
                             onClick = onStop,
                             modifier = Modifier.weight(1f),
                             contentPadding = PaddingValues(vertical = 6.dp)
-                        ) {
-                            Text("⏹", fontSize = 16.sp)
-                        }
+                        ) { Text("⏹", fontSize = 16.sp) }
                     }
 
                     OutlinedButton(
                         onClick = onOpenDashboard,
                         modifier = Modifier.fillMaxWidth(),
                         contentPadding = PaddingValues(vertical = 4.dp)
-                    ) {
-                        Text("📊 Tableau de bord", fontSize = 12.sp)
-                    }
+                    ) { Text("📊 Parchemin", fontSize = 12.sp) }
                 }
             }
         }
@@ -182,9 +154,9 @@ fun AutomationFloatingBubble(
 }
 
 @Composable
-private fun StatMini(label: String, value: String) {
+private fun StatMini(label: String, value: String, color: Color) {
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, color = Color(0xFF4F8EF7), fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(text = label, color = Color(0xFF9DA7B3), fontSize = 10.sp)
+        Text(text = value, color = color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(text = label, color = TextSecondary, fontSize = 10.sp)
     }
 }

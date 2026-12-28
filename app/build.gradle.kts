@@ -9,6 +9,9 @@ android {
     compileSdk = 35
 
     defaultConfig {
+        ndk {
+            abiFilters += listOf("arm64-v8a")
+        }
         applicationId = "com.socialdesk.android"
         minSdk = 24
         targetSdk = 35
