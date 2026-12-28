@@ -1027,7 +1027,7 @@ private fun BrowserTab(
         verticalArrangement = Arrangement.spacedBy(9.dp)
     ) {
         Surface(
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.fillMaxWidth().weight(1f),
             color = Color(0xFF171B29),
             shape = RoundedCornerShape(18.dp),
             border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF68718A))
@@ -1151,7 +1151,7 @@ private fun BrowserTab(
         }
 
         Surface(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxWidth().weight(3f),
             color = Color(0xFF101522),
             shape = RoundedCornerShape(16.dp),
             border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF78849F))
