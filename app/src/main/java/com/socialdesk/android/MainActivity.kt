@@ -321,7 +321,7 @@ private fun ProfilesTab(
                         Button(onClick = { manager.openProfileForManualBrowse(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep)) { Text("Ouvrir", fontSize = 12.sp) }
                         Button(onClick = { manager.startSingleProfileAutomation(profile) }, modifier = Modifier.weight(1f), contentPadding = PaddingValues(vertical = 6.dp), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) { Text("▶ Seul", fontSize = 12.sp) }
                         OutlinedButton(onClick = { onRename(profile) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("✏️", fontSize = 12.sp) }
-                        OutlinedButton(onClick = { if (appState.currentProfileId.value == profile.id) manager.stopAll(); appState.removeProfile(profile.id) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("🗑️", fontSize = 12.sp) }
+                        OutlinedButton(onClick = { manager.removeProfile(profile.id) }, contentPadding = PaddingValues(vertical = 6.dp)) { Text("🗑️", fontSize = 12.sp) }
                     }
                 }
             }
@@ -357,14 +357,12 @@ private fun DashboardTab(appState: AppState) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         AkatsukiCloud(size = 22)
                         Spacer(Modifier.width(8.dp))
-                        Text("🛡️ Protection maximale", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NarutoOrange)
+                        Text("🛡️ Protection du navigateur", fontWeight = FontWeight.Bold, fontSize = 14.sp, color = NarutoOrange)
                     }
-                    Text("• GeckoView fingerprintingProtection", fontSize = 11.sp, color = TextSecondary)
-                    Text("• User-Agent unique par ninja", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Bruit Canvas / WebGL / Audio par ninja", fontSize = 11.sp, color = TextSecondary)
-                    Text("• WebRTC & battery bloqués", fontSize = 11.sp, color = TextSecondary)
-                    Text("• hardwareConcurrency + screen uniques", fontSize = 11.sp, color = TextSecondary)
-                    Text("• Cookies + localStorage isolés par contextId", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Protection anti-pistage GeckoView activée par session", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Cookies et stockage web séparés par profil", fontSize = 11.sp, color = TextSecondary)
+                    Text("• User-Agent et caractéristiques réels de l'appareil conservés", fontSize = 11.sp, color = TextSecondary)
+                    Text("• Nettoyage du contexte GeckoView lors de la suppression", fontSize = 11.sp, color = TextSecondary)
                 }
             }
         }
