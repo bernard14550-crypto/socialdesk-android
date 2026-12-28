@@ -1065,65 +1065,79 @@ private fun BrowserTab(
                     }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = Color(0xFF26334D),
+                    shape = RoundedCornerShape(15.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.5.dp, Color(0xFF8CA8E8))
                 ) {
-                    OutlinedTextField(
-                        value = address,
-                        onValueChange = onAddressChange,
-                        modifier = Modifier.weight(1f),
-                        singleLine = true,
-                        textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Medium),
-                        label = { Text("ADRESSE DU SITE", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-                        leadingIcon = { Text("🌐", fontSize = 15.sp) },
-                        shape = RoundedCornerShape(13.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = Color(0xFF090D18),
-                            unfocusedContainerColor = Color(0xFF090D18),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedBorderColor = ChakraBlue,
-                            unfocusedBorderColor = Color(0xFF8A93AA),
-                            focusedLabelColor = ChakraBlue,
-                            unfocusedLabelColor = Color(0xFFCEC8D8),
-                            cursorColor = ChakraBlue
+                    Column(
+                        Modifier.fillMaxWidth().padding(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
+                    ) {
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = address,
+                            onValueChange = onAddressChange,
+                            modifier = Modifier.weight(1f),
+                            singleLine = true,
+                            textStyle = androidx.compose.ui.text.TextStyle(fontSize = 15.sp, color = Color.White, fontWeight = FontWeight.Medium),
+                            label = { Text("ADRESSE DU SITE", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+                            leadingIcon = { Text("🌐", fontSize = 15.sp) },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedContainerColor = Color(0xFF090D18),
+                                unfocusedContainerColor = Color(0xFF090D18),
+                                focusedTextColor = Color.White,
+                                unfocusedTextColor = Color.White,
+                                focusedBorderColor = ChakraBlue,
+                                unfocusedBorderColor = Color(0xFF8A93AA),
+                                focusedLabelColor = ChakraBlue,
+                                unfocusedLabelColor = Color(0xFFCEC8D8),
+                                cursorColor = ChakraBlue
+                            )
                         )
-                    )
-                    Button(
-                        onClick = {
-                            val value = address.trim()
-                            val url = if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
-                            activeSession.loadUri(url)
-                        },
-                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 15.dp),
-                        shape = RoundedCornerShape(11.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep, contentColor = Color.White)
-                    ) { Text("Aller", fontWeight = FontWeight.Bold) }
+                        Button(
+                            onClick = {
+                                val value = address.trim()
+                                val url = if (value.startsWith("http://") || value.startsWith("https://")) value else "https://$value"
+                                activeSession.loadUri(url)
+                            },
+                            contentPadding = PaddingValues(horizontal = 15.dp, vertical = 15.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = ChakraBlueDeep, contentColor = Color.White)
+                        ) { Text("Aller", fontWeight = FontWeight.Bold) }
+                    }
+    
+                    Row(
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedButton(
+                            onClick = { activeSession.goBack() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        ) { Text("← Retour", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = { activeSession.goForward() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
+                        ) { Text("Suivant →", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                        OutlinedButton(
+                            onClick = { activeSession.reload() },
+                            contentPadding = PaddingValues(horizontal = 10.dp, vertical = 11.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(contentColor = ChakraBlue)
+                        ) { Text("↻ Actualiser", fontSize = 13.sp, fontWeight = FontWeight.Bold) }
+                    }
+    
+                    }
                 }
 
-                Row(
-                    Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(7.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedButton(
-                        onClick = { activeSession.goBack() },
-                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) { Text("← Retour", fontSize = 12.sp) }
-                    OutlinedButton(
-                        onClick = { activeSession.goForward() },
-                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White)
-                    ) { Text("Suivant →", fontSize = 12.sp) }
-                    OutlinedButton(
-                        onClick = { activeSession.reload() },
-                        contentPadding = PaddingValues(horizontal = 15.dp, vertical = 6.dp),
-                        colors = ButtonDefaults.outlinedButtonColors(contentColor = ChakraBlue)
-                    ) { Text("↻ Actualiser", fontSize = 12.sp) }
-                }
                 Text(
                     appState.statusText.value,
                     modifier = Modifier.fillMaxWidth(),
