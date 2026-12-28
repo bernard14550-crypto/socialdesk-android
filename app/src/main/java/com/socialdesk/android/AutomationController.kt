@@ -24,6 +24,7 @@ data class AutomationConfig(
     var warmupEvery: Int = 8,
     var maxTaskLoop: Int = 40,
     var maxVerifyLoop: Int = 30,
+    var maxTasksPerRun: Int = 5,
     var taskDelayMs: Long = 2000L
 )
 
@@ -31,7 +32,12 @@ class AutomationController(
     private val context: Context,
     private val session: GeckoSession,
     private val config: AutomationConfig = AutomationConfig(),
-    private val onStatus: (String) -> Unit = {}
+    private val onStatus: (String) -> Unit = {},
+    private val onStatsUpdate: (JSONObject) -> Unit = {},
+    private val onTaskConfirmed: (String) -> Unit = {},
+    private val onRunLimitReached: () -> Unit = {},
+    private val onLoginRequired: () -> Unit = {},
+    private val onUrlChanged: (String) -> Unit = {}
 ) {
     private val scope = CoroutineScope(Dispatchers.Default + SupervisorJob())
     private var currentJob: Job? = null
@@ -39,13 +45,17 @@ class AutomationController(
     private var verifyMode: String = "click"
     private var lastPrUrl: String? = null
     private var running: Boolean = false
+    private var paused: Boolean = false
     private var pendingResult: CompletableDeferred<String>? = null
+    private var tasksDoneThisRun: Int = 0
+    private var lastTaskKind: String = "follow"
 
-    fun start() {
+    fun start(initialUrl: String? = null) {
         if (running) return
         running = true
+        paused = false
         Log.d(TAG, "started")
-        onStatus("Automatisation active")
+        onStatus("▶ Automatisation active")
 
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             private var pendingUrl: String? = null
@@ -84,15 +94,34 @@ class AutomationController(
                 return GeckoResult.fromValue(prompt.dismiss())
             }
         }
+
+        if (initialUrl != null) {
+            handleLocation(initialUrl)
+        }
     }
+
+    fun togglePause(): Boolean {
+        paused = !paused
+        onStatus(if (paused) "⏸ Automatisation en pause" else "▶ Automatisation reprise")
+        return paused
+    }
+
+    fun isPausedNow(): Boolean = paused
 
     fun stop() {
         running = false
+        paused = false
         currentJob?.cancel()
         currentJob = null
         scope.cancel()
         Log.d(TAG, "stopped")
-        onStatus("Automatisation arrêtée")
+        onStatus("⏹ Automatisation arrêtée")
+    }
+
+    private suspend fun waitIfPaused() {
+        while (running && paused) {
+            delay(400)
+        }
     }
 
     private fun handleLocation(url: String) {
@@ -100,6 +129,7 @@ class AutomationController(
         if (url.startsWith("javascript:")) return
         val host = Uri.parse(url).host.orEmpty()
         if (isPrSocial(host)) lastPrUrl = url
+        onUrlChanged(url)
         Log.d(TAG, "URL: $url (host=$host)")
         currentJob?.cancel()
         currentJob = scope.launch {
@@ -124,50 +154,87 @@ class AutomationController(
         runStealth()
         when {
             url.contains("/tasks") -> handleTasks()
-            url.contains("/my-tasks") -> handleMyTasks()
-            url.contains("/dashboard") -> handleDashboard()
+            url.contains("/my-tasks") -> handleStatsPage()
+            url.contains("/dashboard") -> handleStatsPage()
             else -> handleVerifyOrPanel()
         }
     }
 
+    private suspend fun refreshStats() {
+        val r = evalScript("12_auto_stats.js")
+        if (r != null) {
+            onStatsUpdate(r)
+        }
+    }
+
+    private suspend fun handleStatsPage() {
+        refreshStats()
+        onStatus("📊 Statistiques mises à jour")
+    }
+
     private suspend fun handleTasks() {
-        onStatus("Scan des tâches...")
+        onStatus("🔎 Scan des tâches...")
         injectPrFlags()
+        refreshStats()
         var iter = 0
         while (running && iter++ < config.maxTaskLoop) {
+            waitIfPaused()
+            if (!running) return
+
+            if (config.maxTasksPerRun > 0 && tasksDoneThisRun >= config.maxTasksPerRun) {
+                onStatus("✅ Objectif atteint ($tasksDoneThisRun/${config.maxTasksPerRun})")
+                onRunLimitReached()
+                return
+            }
+
             if (System.currentTimeMillis() < pauseUntil) {
                 val wait = (pauseUntil - System.currentTimeMillis()) / 1000
-                onStatus("Pause ${wait}s")
+                onStatus("⏳ Pause ${wait}s")
                 delay(minOf(wait * 1000 + 500, 10_000L))
                 continue
             }
+
             val r = evalScript("13_auto_select.js")
             if (r == null) { delay(2000); continue }
             when (r.optString("r")) {
-                "clicked", "continue" -> { onStatus("Carte cliquée"); return }
-                "pending_verify" -> { verifyMode = "click"; handleVerify(); return }
+                "clicked", "continue" -> {
+                    lastTaskKind = r.optString("k", lastTaskKind)
+                    onStatus("🖱 Carte cliquée")
+                    return
+                }
+                "pending_verify" -> {
+                    lastTaskKind = r.optString("k", lastTaskKind)
+                    verifyMode = "click"
+                    handleVerify()
+                    if (running) continue
+                    return
+                }
                 "open_panel" -> { return }
                 "next", "scrolled" -> delay(1500)
                 "pr_pause" -> {
                     val secs = r.optLong("pauseSeconds", 120L)
                     pauseUntil = System.currentTimeMillis() + secs * 1000L
-                    onStatus("Pause ${secs}s (limite PR.Social)")
+                    onStatus("⏸ Pause PR.Social ${secs}s")
                     delay(2000)
                 }
                 "rate_429" -> {
                     val secs = r.optLong("retryAfter", 30L)
                     pauseUntil = System.currentTimeMillis() + secs * 1000L
-                    onStatus("Rate limit ${secs}s")
+                    onStatus("⚠️ Rate limit ${secs}s")
                     delay(2000)
                 }
                 "follow_review_lock" -> {
-                    onStatus("Follows en revue - pause 5 min")
+                    onStatus("🔒 Follows en revue - pause 5 min")
                     pauseUntil = System.currentTimeMillis() + 300_000L
                     return
                 }
                 "inprogress_alert" -> delay(3000)
                 "closed" -> return
-                "login" -> { onStatus("Login PR.Social requis"); return }
+                "login" -> {
+                    onStatus("🔑 Login PR.Social requis")
+                    onLoginRequired()
+                    return
+                }
                 "none" -> { session.reload(); delay(3000) }
                 "error" -> { Log.e(TAG, "select: ${r.optString("msg")}"); delay(5000) }
                 else -> delay(2000)
@@ -176,27 +243,55 @@ class AutomationController(
     }
 
     private suspend fun handleVerifyOrPanel() {
+        waitIfPaused()
         val start = evalScript("08_auto_start.js")
         when (start?.optString("r")) {
-            "started" -> { onStatus("Tâche démarrée"); delay(1500); handleLinkAndNavigate(); return }
-            "skipped", "next_task", "waiting", "none" -> { handleVerify(); return }
-            "rate_429" -> { pauseUntil = System.currentTimeMillis() + (start.optLong("retryAfter", 30) * 1000L); return }
-            "follow_review_lock" -> { pauseUntil = System.currentTimeMillis() + 300_000L; return }
+            "started" -> {
+                onStatus("🚀 Tâche démarrée")
+                delay(1500)
+                handleLinkAndNavigate()
+                return
+            }
+            "skipped", "next_task", "waiting", "none" -> {
+                handleVerify()
+                if (running) {
+                    if (config.maxTasksPerRun > 0 && tasksDoneThisRun >= config.maxTasksPerRun) {
+                        onRunLimitReached()
+                    } else {
+                        session.loadUri(lastPrUrl ?: "https://pr.social/tasks")
+                    }
+                }
+                return
+            }
+            "rate_429" -> {
+                pauseUntil = System.currentTimeMillis() + (start.optLong("retryAfter", 30) * 1000L)
+                return
+            }
+            "follow_review_lock" -> {
+                pauseUntil = System.currentTimeMillis() + 300_000L
+                return
+            }
             "conflict_409" -> { delay(3000); return }
-            else -> handleVerify()
+            else -> {
+                handleVerify()
+                if (running && config.maxTasksPerRun > 0 && tasksDoneThisRun >= config.maxTasksPerRun) {
+                    onRunLimitReached()
+                }
+            }
         }
     }
 
     private suspend fun handleLinkAndNavigate() {
         var iter = 0
         while (running && iter++ < 20) {
+            waitIfPaused()
             val r = evalScript("10_auto_link.js")
             if (r == null) { delay(1500); continue }
             when (r.optString("r")) {
                 "link" -> {
                     val u = r.optString("u")
                     if (u.isNotEmpty()) {
-                        onStatus("Navigation vers $u")
+                        onStatus("🌐 Navigation vers $u")
                         session.loadUri(u)
                     }
                     return
@@ -212,7 +307,8 @@ class AutomationController(
         runStealth()
         val who = evalScript("02_ig_whoami.js")
         if (who?.optBoolean("login", false) == true) {
-            onStatus("Login Instagram requis")
+            onStatus("🔑 Login Instagram requis")
+            onLoginRequired()
             return
         }
         val isPost = Regex("instagram\\.com/(p|reel|reels|tv)/").containsMatchIn(url)
@@ -223,7 +319,7 @@ class AutomationController(
         injectIgFlags()
         val st = evalScript("04_auto_ig_state.js")
         if (st == null) { delay(1500); backToPr(); return }
-        onStatus("IG profil: ${st.optString("r")}")
+        onStatus("📸 IG profil : ${st.optString("r")}")
         when (st.optString("r")) {
             "follow" -> {
                 val c = evalScript("05_auto_ig_follow.js")
@@ -236,7 +332,7 @@ class AutomationController(
             "following", "unavailable", "unknown" -> {
                 delay(1500); verifyMode = "click"; backToPr()
             }
-            "login" -> onStatus("Login IG requis")
+            "login" -> onLoginRequired()
             else -> { delay(1200); verifyMode = "click"; backToPr() }
         }
     }
@@ -245,7 +341,7 @@ class AutomationController(
         injectIgFlags()
         val st = evalScript("03_ig_like_state.js")
         if (st == null) { delay(1500); backToPr(); return }
-        onStatus("IG post: ${st.optString("r")}")
+        onStatus("❤️ IG post : ${st.optString("r")}")
         when (st.optString("r")) {
             "liked", "unavailable", "unknown" -> { delay(1500); verifyMode = "click"; backToPr() }
             "not" -> {
@@ -256,7 +352,7 @@ class AutomationController(
                 verifyMode = "click"
                 backToPr()
             }
-            "login" -> onStatus("Login IG requis")
+            "login" -> onLoginRequired()
             else -> { delay(1200); verifyMode = "click"; backToPr() }
         }
     }
@@ -264,7 +360,7 @@ class AutomationController(
     private fun backToPr() {
         val target = lastPrUrl
         if (target != null) {
-            onStatus("Retour PR.Social")
+            onStatus("↩ Retour PR.Social")
             session.loadUri(target)
         } else {
             session.goBack()
@@ -272,20 +368,33 @@ class AutomationController(
     }
 
     private suspend fun handleVerify() {
-        onStatus("Vérification ($verifyMode)")
+        onStatus("🔍 Vérification ($verifyMode)")
         injectPrFlags()
         evalRaw("window.__pbVerifyMode='$verifyMode';")
         var iter = 0
         while (running && iter++ < config.maxVerifyLoop) {
+            waitIfPaused()
+            if (!running) return
             val r = evalScript("11_auto_verify.js")
             if (r == null) { delay(2000); continue }
             when (r.optString("r")) {
                 "clicked_verify" -> {
+                    lastTaskKind = r.optString("k", lastTaskKind)
                     verifyMode = "check_only"
                     evalRaw("window.__pbVerifyMode='check_only';")
                     delay(1500)
                 }
-                "confirmed" -> { onStatus("Tâche confirmée"); verifyMode = "click"; return }
+                "confirmed" -> {
+                    tasksDoneThisRun++
+                    onTaskConfirmed(lastTaskKind)
+                    refreshStats()
+                    onStatus("✅ Tâche confirmée ($tasksDoneThisRun/${config.maxTasksPerRun})")
+                    verifyMode = "click"
+                    if (config.maxTasksPerRun > 0 && tasksDoneThisRun >= config.maxTasksPerRun) {
+                        onRunLimitReached()
+                    }
+                    return
+                }
                 "still_pending" -> {
                     val obs = r.optString("obstacle")
                     if (obs == "expired" || obs == "not_done") {
@@ -310,18 +419,6 @@ class AutomationController(
         verifyMode = "click"
     }
 
-    private suspend fun handleMyTasks() {
-        val r = evalScript("12_auto_stats.js")
-        if (r != null) onStatus("Solde ${r.optDouble("balance", 0.0)} | Validées ${r.optInt("validated", 0)}")
-    }
-
-    private suspend fun handleDashboard() {
-        val r = evalScript("12_auto_stats.js")
-        if (r != null && r.optString("r") == "ok") {
-            onStatus("Dashboard: ${r.optDouble("balance", 0.0)} | ${r.optInt("validated", 0)} validées")
-        }
-    }
-
     private fun injectPrFlags() {
         val js = "window.__pbAllowFollow=${config.allowFollow};" +
                 "window.__pbAllowLike=${config.allowLike};" +
@@ -343,8 +440,8 @@ class AutomationController(
 
     private fun evalRaw(js: String) {
         try {
-            val oneLine = js.replace("\n", " ").replace("\r", " ")
-            session.loadUri("javascript:$oneLine")
+            val encoded = Uri.encode(js)
+            session.loadUri("javascript:$encoded")
         } catch (e: Exception) {
             Log.e(TAG, "evalRaw", e)
         }
@@ -370,7 +467,7 @@ class AutomationController(
 
     private fun parseResult(s: String): JSONObject? = try {
         JSONObject(s)
-    } catch (e: Exception) {
+    } catch (_: Exception) {
         null
     }
 
