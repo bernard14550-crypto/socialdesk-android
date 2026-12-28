@@ -20,12 +20,12 @@ import androidx.compose.ui.unit.dp
 fun PulsingChakra(modifier: Modifier = Modifier, color: Color = ChakraBlue, size: Int = 60) {
     val tr = rememberInfiniteTransition(label = "chakra_pulse")
     val scale by tr.animateFloat(
-        initialValue = 0.85f, targetValue = 1.15f,
-        animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
+        initialValue = 0.97f, targetValue = 1.03f,
+        animationSpec = infiniteRepeatable(tween(3200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "scale"
     )
     val alpha by tr.animateFloat(
-        initialValue = 0.4f, targetValue = 1f,
+        initialValue = 0.28f, targetValue = 0.58f,
         animationSpec = infiniteRepeatable(tween(1200, easing = FastOutSlowInEasing), RepeatMode.Reverse),
         label = "alpha"
     )
@@ -43,7 +43,7 @@ fun SpinningSharingan(modifier: Modifier = Modifier, size: Int = 32) {
     val tr = rememberInfiniteTransition(label = "sharingan")
     val rot by tr.animateFloat(
         initialValue = 0f, targetValue = 360f,
-        animationSpec = infiniteRepeatable(tween(2000, easing = LinearEasing), RepeatMode.Restart),
+        animationSpec = infiniteRepeatable(tween(9000, easing = LinearEasing), RepeatMode.Restart),
         label = "rotation"
     )
     Canvas(modifier = modifier.size(size.dp)) {
@@ -67,16 +67,16 @@ fun SpinningSharingan(modifier: Modifier = Modifier, size: Int = 32) {
 fun AnimatedGradientBackground(content: @Composable () -> Unit) {
     val tr = rememberInfiniteTransition(label = "bg_shift")
     val shift by tr.animateFloat(
-        initialValue = 0f, targetValue = 1000f,
-        animationSpec = infiniteRepeatable(tween(15000, easing = LinearEasing), RepeatMode.Restart),
+        initialValue = 0f, targetValue = 360f,
+        animationSpec = infiniteRepeatable(tween(60000, easing = LinearEasing), RepeatMode.Restart),
         label = "shift"
     )
     Box(
         modifier = Modifier.fillMaxSize().background(
             Brush.linearGradient(
-                colors = listOf(NightSky, Color(0xFF1A1F2E), Color(0xFF0D1420), NightSky),
+                colors = listOf(NightSky, Color(0xFF17151D), Color(0xFF11121A), NightSky),
                 start = Offset(shift, shift),
-                end = Offset(shift + 400f, shift + 400f)
+                end = Offset(shift + 220f, shift + 220f)
             )
         )
     ) { content() }
