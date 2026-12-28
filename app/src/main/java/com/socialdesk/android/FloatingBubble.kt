@@ -178,136 +178,114 @@ fun AutomationFloatingBubble(
 
 @Composable
 private fun AnimatedDojutsuEye(size: Int, modifier: Modifier = Modifier) {
-    val transition = rememberInfiniteTransition(label = "sharingan_rinnegan")
+    val transition = rememberInfiniteTransition(label = "rinnegan_sharingan")
     val rotation = transition.animateFloat(
         initialValue = 0f,
         targetValue = 360f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 18000, easing = LinearEasing),
+            animation = tween(durationMillis = 22000, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
         ),
         label = "eye_rotation"
     )
-    val rinneganBlend = transition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "eye_transition"
-    )
     val pulse = transition.animateFloat(
-        initialValue = 0.96f,
-        targetValue = 1.02f,
+        initialValue = 0.97f,
+        targetValue = 1.025f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
         ),
-        label = "eye_glow"
+        label = "eye_pulse"
     )
-
-    val spin = rotation.value
-    val rinnegan = rinneganBlend.value
-    val scale = pulse.value
 
     Canvas(modifier = modifier.size(size.dp)) {
         val center = Offset(this.size.width / 2f, this.size.height / 2f)
-        val radius = this.size.minDimension * 0.46f
-        val sharinganAlpha = 1f - rinnegan
-        val rinneganAlpha = rinnegan
+        val radius = this.size.minDimension * 0.47f * pulse.value
+        val spin = rotation.value
 
-        // Low-intensity aura and dark iris base.
-        drawCircle(
-            color = Color(0xFF9B405A).copy(alpha = 0.10f + rinneganAlpha * 0.08f),
-            radius = radius * scale * 1.08f,
-            center = center
-        )
+        // Violet Rinnegan glass orb and outer aura.
         drawCircle(
             brush = Brush.radialGradient(
-                colors = listOf(Color(0xFF56303F), Color(0xFF1A101B), Color(0xFF09090F)),
+                colors = listOf(Color(0xFF9B5DE5).copy(alpha = 0.42f), Color(0xFF7B2CBF).copy(alpha = 0.78f), Color(0xFF240046)),
                 center = center,
-                radius = radius * 1.15f
+                radius = radius * 1.08f
             ),
-            radius = radius * 0.98f,
+            radius = radius,
             center = center
         )
         drawCircle(
-            color = Color(0xFFD18B9B).copy(alpha = 0.72f),
-            radius = radius * 0.98f,
+            color = Color(0xFFC77DFF).copy(alpha = 0.9f),
+            radius = radius,
             center = center,
-            style = Stroke(width = radius * 0.045f)
+            style = Stroke(width = radius * 0.025f)
         )
 
-        // Sharingan: three tomoe rotating slowly around the pupil.
-        drawCircle(
-            color = Color(0xFFE05A70).copy(alpha = sharinganAlpha * 0.92f),
-            radius = radius * 0.77f,
-            center = center,
-            style = Stroke(width = radius * 0.075f)
-        )
-        rotate(degrees = -spin * 0.55f, pivot = center) {
-            for (index in 0..2) {
-                val angle = Math.toRadians(index * 120.0)
-                val directionX = cos(angle).toFloat()
-                val directionY = sin(angle).toFloat()
-                val tomoeCenter = Offset(
-                    center.x + directionX * radius * 0.55f,
-                    center.y + directionY * radius * 0.55f
+        // Concentric Rinnegan rings.
+        rotate(degrees = spin * 0.12f, pivot = center) {
+            for (ring in 1..3) {
+                drawCircle(
+                    color = Color(0xFF240046).copy(alpha = 0.88f),
+                    radius = radius * (0.86f - ring * 0.145f),
+                    center = center,
+                    style = Stroke(width = radius * 0.018f)
                 )
-                val tomoeColor = Color(0xFF100A12).copy(alpha = sharinganAlpha)
-                drawCircle(tomoeColor, radius = radius * 0.105f, center = tomoeCenter)
+            }
+        }
+
+        // Red Sharingan core.
+        drawCircle(
+            brush = Brush.radialGradient(
+                colors = listOf(Color(0xFFFF4545), Color(0xFFC90000), Color(0xFF590000)),
+                center = center,
+                radius = radius * 0.62f
+            ),
+            radius = radius * 0.575f,
+            center = center
+        )
+        drawCircle(
+            color = Color(0xFF1A0000),
+            radius = radius * 0.575f,
+            center = center,
+            style = Stroke(width = radius * 0.022f)
+        )
+
+        // Six black tomoe arranged around the inner ring.
+        rotate(degrees = -spin * 0.18f, pivot = center) {
+            for (index in 0..5) {
+                val angle = Math.toRadians(index * 60.0 - 90.0)
+                val dx = cos(angle).toFloat()
+                val dy = sin(angle).toFloat()
+                val markCenter = Offset(
+                    center.x + dx * radius * 0.345f,
+                    center.y + dy * radius * 0.345f
+                )
+                val markColor = Color(0xFF0A0000)
+                drawCircle(markColor, radius = radius * 0.055f, center = markCenter)
                 drawLine(
-                    color = tomoeColor,
-                    start = Offset(
-                        tomoeCenter.x - directionX * radius * 0.02f,
-                        tomoeCenter.y - directionY * radius * 0.02f
-                    ),
+                    color = markColor,
+                    start = Offset(markCenter.x, markCenter.y - radius * 0.045f),
                     end = Offset(
-                        tomoeCenter.x + directionX * radius * 0.16f - directionY * radius * 0.035f,
-                        tomoeCenter.y + directionY * radius * 0.16f + directionX * radius * 0.035f
+                        markCenter.x + dx * radius * 0.075f - dy * radius * 0.045f,
+                        markCenter.y + dy * radius * 0.075f + dx * radius * 0.045f
                     ),
-                    strokeWidth = radius * 0.10f,
+                    strokeWidth = radius * 0.07f,
                     cap = StrokeCap.Round
                 )
             }
         }
 
-        // Rinnegan: soft violet concentric rings and six small marks.
-        rotate(degrees = spin * 0.22f, pivot = center) {
-            for (ring in 1..4) {
-                drawCircle(
-                    color = Color(0xFFC3A2E8).copy(alpha = rinneganAlpha * 0.82f),
-                    radius = radius * (0.19f + ring * 0.15f),
-                    center = center,
-                    style = Stroke(width = radius * 0.035f)
-                )
-            }
-            for (index in 0..5) {
-                val angle = Math.toRadians(index * 60.0)
-                val markCenter = Offset(
-                    center.x + cos(angle).toFloat() * radius * 0.59f,
-                    center.y + sin(angle).toFloat() * radius * 0.59f
-                )
-                drawCircle(
-                    color = Color(0xFFE5D8F1).copy(alpha = rinneganAlpha * 0.9f),
-                    radius = radius * 0.035f,
-                    center = markCenter
-                )
-            }
-        }
-
-        // Shared dark pupil keeps both eye patterns visually connected.
-        drawCircle(
-            color = Color(0xFF08070C),
-            radius = radius * 0.19f,
-            center = center
+        // Central black pupil and glass highlights.
+        drawCircle(Color(0xFF0A0000), radius = radius * 0.135f, center = center)
+        drawOval(
+            brush = Brush.linearGradient(
+                colors = listOf(Color.White.copy(alpha = 0.48f), Color.White.copy(alpha = 0.02f)),
+                start = Offset(center.x - radius * 0.55f, center.y - radius * 0.72f),
+                end = Offset(center.x + radius * 0.18f, center.y + radius * 0.05f)
+            ),
+            topLeft = Offset(center.x - radius * 0.62f, center.y - radius * 0.78f),
+            size = androidx.compose.ui.geometry.Size(radius * 0.92f, radius * 0.38f)
         )
-        drawCircle(
-            color = Color(0xFFE8D9EF).copy(alpha = rinneganAlpha * 0.85f),
-            radius = radius * 0.055f,
-            center = center
-        )
+        drawCircle(Color.White.copy(alpha = 0.62f), radius = radius * 0.055f, center = Offset(center.x - radius * 0.18f, center.y - radius * 0.12f))
     }
 }
 
