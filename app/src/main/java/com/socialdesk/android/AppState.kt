@@ -176,6 +176,67 @@ class AppState(private val context: Context) {
         save()
     }
 
+    fun exportProfileJson(profileId: String): String? {
+        val profile = profiles.firstOrNull { it.id == profileId } ?: return null
+        val st = getStats(profileId)
+        return JSONObject().apply {
+            put("format", "socialdesk-profile")
+            put("version", 1)
+            put("profile", JSONObject().apply {
+                put("name", profile.name)
+                put("enabled", profile.enabled)
+            })
+            put("stats", JSONObject().apply {
+                put("balance", st.balance)
+                put("validated", st.validated)
+                put("verifying", st.verifying)
+                put("rejected", st.rejected)
+                put("inProgress", st.inProgress)
+                put("todayGain", st.todayGain)
+                put("todayCount", st.todayCount)
+                put("tasksDoneTotal", st.tasksDoneTotal)
+                put("lastStatus", st.lastStatus)
+                put("lastUpdate", st.lastUpdate)
+            })
+        }.toString(2)
+    }
+
+    fun importProfileJson(json: String): String {
+        val root = JSONObject(json)
+        require(root.optString("format") == "socialdesk-profile") { "Fichier non reconnu." }
+        require(root.optInt("version", -1) == 1) { "Version de profil non prise en charge." }
+        val profileJson = root.getJSONObject("profile")
+        val name = profileJson.optString("name").trim()
+        require(name.isNotEmpty()) { "Le nom du profil est manquant." }
+        require(profiles.none { it.name.equals(name, ignoreCase = true) }) {
+            "Un profil portant déjà ce nom existe."
+        }
+
+        // Un nouvel identifiant crée un contexte GeckoView propre : aucune session/cookie n'est importé.
+        val id = "sd_" + java.util.UUID.randomUUID().toString()
+        profiles.add(SocialProfile(id, name, profileJson.optBoolean("enabled", true)))
+        val importedStats = root.optJSONObject("stats")
+        if (importedStats != null) {
+            stats.add(ProfileStats(
+                profileId = id,
+                balance = importedStats.optDouble("balance", 0.0),
+                validated = importedStats.optInt("validated", 0),
+                verifying = importedStats.optInt("verifying", 0),
+                rejected = importedStats.optInt("rejected", 0),
+                inProgress = importedStats.optInt("inProgress", 0),
+                todayGain = importedStats.optDouble("todayGain", 0.0),
+                todayCount = importedStats.optInt("todayCount", 0),
+                tasksDoneTotal = importedStats.optInt("tasksDoneTotal", 0),
+                lastStatus = importedStats.optString("lastStatus", "Profil importé"),
+                lastUpdate = importedStats.optLong("lastUpdate", 0L)
+            ))
+        } else {
+            ensureStats(id)
+        }
+        save()
+        return name
+    }
+
     fun setProfileEnabled(id: String, enabled: Boolean) {
         val idx = profiles.indexOfFirst { it.id == id }
         if (idx >= 0) {
