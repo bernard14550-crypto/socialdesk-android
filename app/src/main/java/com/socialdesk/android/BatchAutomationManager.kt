@@ -239,14 +239,7 @@ class BatchAutomationManager(
      * indique que la demande a été envoyée, pas une vérification disque indépendante.
      */
     fun deleteProfile(profile: SocialProfile) {
-        val batchIsRunning = appState.batchMode.value && batchJob?.isActive == true
-        val deletingActiveProfile = appState.currentProfileId.value == profile.id
-
-        // Ne ferme pas la session d'un autre profil si l'utilisateur supprime un profil inactif.
-        if (batchIsRunning || deletingActiveProfile) {
-            stopAll()
-        }
-
+        stopAll()
         try {
             val storageController = runtime.javaClass
                 .getMethod("getStorageController")
