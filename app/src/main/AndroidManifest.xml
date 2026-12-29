@@ -1,6 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET" />
+    
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
     <application
         android:allowBackup="false"
         android:label="SocialDesk Browser"
@@ -17,5 +22,12 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+    
+        <!-- Slots GeckoView multi-processus : isolation OS-level par slot -->
+        <service android:name=".slot.Slot1Host" android:process=":gecko1" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".slot.Slot2Host" android:process=":gecko2" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".slot.Slot3Host" android:process=":gecko3" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".slot.Slot4Host" android:process=":gecko4" android:exported="false" android:foregroundServiceType="dataSync" />
+        <service android:name=".slot.Slot5Host" android:process=":gecko5" android:exported="false" android:foregroundServiceType="dataSync" />
     </application>
 </manifest>

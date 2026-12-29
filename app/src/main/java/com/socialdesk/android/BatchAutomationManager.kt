@@ -7,6 +7,9 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -23,10 +26,19 @@ class BatchAutomationManager(
 ) {
     private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
     private var batchJob: Job? = null
-    private var currentSession: GeckoSession? = null
-    private var currentController: AutomationController? = null
-    private var profileDone: CompletableDeferred<Unit>? = null
+    private var manualSession: GeckoSession? = null
+    private var manualController: AutomationController? = null
     private var lastUrl: String = "https://pr.social/tasks"
+
+    private data class RunningHandle(
+        val profile: SocialProfile,
+        val session: GeckoSession,
+        val controller: AutomationController,
+        val done: CompletableDeferred<Unit>
+    )
+
+    private val activeHandles = mutableMapOf<String, RunningHandle>()
+    private var displayProfileId: String? = null
 
     fun openProfileForManualBrowse(profile: SocialProfile) {
         batchJob?.cancel()
@@ -35,9 +47,10 @@ class BatchAutomationManager(
             appState.isRunning.value = false
             appState.isPaused.value = false
             appState.batchMode.value = false
-            closeCurrent()
+            closeAllActive()
             val session = createSession(profile)
-            currentSession = session
+            manualSession = session
+            appState.activeProfileIds.add(profile.id)
             appState.currentProfileId.value = profile.id
             appState.statusText.value = "Connecte-toi puis appuie sur ▶"
             onActiveSession(session, profile)
@@ -55,8 +68,19 @@ class BatchAutomationManager(
             appState.batchMode.value = false
             appState.batchTotal.value = 1
             appState.batchIndex.value = 1
-            closeCurrent()
-            runOneProfileSequential(profile, isBatch = false)
+            closeAllActive()
+
+            val handle = launchHandle(profile, autoStart = true)
+            displayProfileId = profile.id
+            onActiveSession(handle.session, profile)
+
+            handle.done.await()
+
+            handle.controller.stop()
+            try { handle.session.close() } catch (_: Exception) {}
+            activeHandles.remove(profile.id)
+            appState.activeProfileIds.remove(profile.id)
+
             appState.isRunning.value = false
             appState.isPaused.value = false
             appState.currentProfileId.value = null
@@ -65,29 +89,79 @@ class BatchAutomationManager(
     }
 
     fun startOrResumeCurrent() {
+        if (appState.isRunning.value && appState.isPaused.value) {
+            togglePause()
+            return
+        }
+        if (appState.isRunning.value && !appState.isPaused.value) return
+
         val profile = appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }
             ?: appState.profiles.firstOrNull { it.enabled }
             ?: return
-        if (currentSession == null) {
-            startSingleProfileAutomation(profile)
+
+        if (manualSession != null && manualController == null) {
+            val session = manualSession ?: return
+            appState.isRunning.value = true
+            appState.isPaused.value = false
+            appState.currentProfileId.value = profile.id
+
+            val controller = buildManualController(session, profile)
+            manualController = controller
+            controller.start(initialUrl = lastUrl)
             return
         }
-        val existing = currentController
-        if (existing != null) {
-            if (appState.isPaused.value) {
-                existing.togglePause()
-                appState.isPaused.value = false
-            }
-        } else {
-            startControllerOnCurrentSession(profile)
-        }
+
+        startSingleProfileAutomation(profile)
     }
 
-    private fun startControllerOnCurrentSession(profile: SocialProfile) {
-        val session = currentSession ?: return
-        appState.isRunning.value = true
-        appState.isPaused.value = false
-        appState.currentProfileId.value = profile.id
+    private fun buildManualController(session: GeckoSession, profile: SocialProfile): AutomationController {
+        return AutomationController(
+            context = context,
+            session = session,
+            config = AutomationConfig(
+                allowFollow = true,
+                allowLike = false,
+                maxTasksPerRun = appState.tasksPerProfile.value
+            ),
+            onStatus = { msg ->
+                appState.statusText.value = msg
+                appState.addLog("[${profile.name}] $msg")
+                appState.updateStats(profile.id) {
+                    it.copy(lastStatus = msg, lastUpdate = System.currentTimeMillis())
+                }
+            },
+            onStatsUpdate = { json -> applyStatsJson(profile.id, json) },
+            onTaskConfirmed = { _ ->
+                appState.updateStats(profile.id) {
+                    it.copy(
+                        tasksDoneTotal = it.tasksDoneTotal + 1,
+                        tasksDoneThisRun = it.tasksDoneThisRun + 1,
+                        lastUpdate = System.currentTimeMillis()
+                    )
+                }
+            },
+            onRunLimitReached = {
+                manualController?.stop()
+                manualController = null
+                appState.isRunning.value = false
+                appState.isPaused.value = false
+            },
+            onLoginRequired = {
+                appState.updateStats(profile.id) { it.copy(lastStatus = "Login requis") }
+                appState.addLog("[${profile.name}] 🔑 Login requis")
+                manualController?.stop()
+                manualController = null
+                appState.isRunning.value = false
+                appState.isPaused.value = false
+            },
+            onUrlChanged = { url -> lastUrl = url }
+        )
+    }
+
+    private fun launchHandle(profile: SocialProfile, autoStart: Boolean): RunningHandle {
+        appState.updateStats(profile.id) { it.copy(tasksDoneThisRun = 0) }
+        val session = createSession(profile)
+        val deferred = CompletableDeferred<Unit>()
 
         val controller = AutomationController(
             context = context,
@@ -114,26 +188,112 @@ class BatchAutomationManager(
                     )
                 }
             },
-            onRunLimitReached = { if (profileDone?.isCompleted == false) profileDone?.complete(Unit) },
+            onRunLimitReached = {
+                if (!deferred.isCompleted) deferred.complete(Unit)
+            },
             onLoginRequired = {
                 appState.updateStats(profile.id) { it.copy(lastStatus = "Login requis") }
                 appState.addLog("[${profile.name}] 🔑 Login requis")
-                if (profileDone?.isCompleted == false) profileDone?.complete(Unit)
+                if (!deferred.isCompleted) deferred.complete(Unit)
             },
             onUrlChanged = { url -> lastUrl = url }
         )
-        currentController = controller
-        controller.start(initialUrl = lastUrl)
+
+        val handle = RunningHandle(profile, session, controller, deferred)
+        activeHandles[profile.id] = handle
+        if (!appState.activeProfileIds.contains(profile.id)) {
+            appState.activeProfileIds.add(profile.id)
+        }
+        if (appState.currentProfileId.value == null) {
+            appState.currentProfileId.value = profile.id
+        }
+
+        if (autoStart) {
+            controller.start(initialUrl = lastUrl)
+            session.loadUri(lastUrl)
+        } else {
+            session.loadUri(lastUrl)
+        }
+        return handle
+    }
+
+    fun runBatchPool() {
+        val enabled = appState.profiles.filter { it.enabled }
+        if (enabled.isEmpty()) {
+            appState.addLog("⚠️ Aucun profil activé")
+            return
+        }
+        val staggerMs = appState.staggerDelayMs.value.coerceAtLeast(0L)
+
+        batchJob?.cancel()
+        batchJob = scope.launch {
+            appState.isRunning.value = true
+            appState.isPaused.value = false
+            appState.batchMode.value = true
+            appState.batchTotal.value = enabled.size
+            appState.batchIndex.value = 0
+            closeAllActive()
+
+            val timeoutMs = maxOf(180_000L, appState.tasksPerProfile.value * 90_000L)
+            val handles = mutableListOf<RunningHandle>()
+
+            for ((idx, profile) in enabled.withIndex()) {
+                if (!appState.isRunning.value) break
+                appState.statusText.value = "🚀 Démarrage ${idx + 1}/${enabled.size} : ${profile.name}"
+                val h = launchHandle(profile, autoStart = true)
+                handles.add(h)
+                if (idx == 0) {
+                    displayProfileId = profile.id
+                    onActiveSession(h.session, profile)
+                }
+                if (idx < enabled.lastIndex && staggerMs > 0) {
+                    delay(staggerMs)
+                }
+            }
+
+            var doneCount = 0
+            coroutineScope {
+                handles.map { h ->
+                    async {
+                        withTimeoutOrNull(timeoutMs) { h.done.await() }
+                        h.controller.stop()
+                        try { h.session.close() } catch (_: Exception) {}
+                        activeHandles.remove(h.profile.id)
+                        appState.activeProfileIds.remove(h.profile.id)
+                        doneCount++
+                        appState.batchIndex.value = doneCount
+
+                        if (displayProfileId == h.profile.id) {
+                            val next = activeHandles.values.firstOrNull()
+                            if (next != null) {
+                                displayProfileId = next.profile.id
+                                onActiveSession(next.session, next.profile)
+                            } else {
+                                displayProfileId = null
+                                onActiveSession(null, null)
+                            }
+                        }
+                    }
+                }.awaitAll()
+            }
+
+            appState.batchMode.value = false
+            appState.isRunning.value = false
+            appState.isPaused.value = false
+            appState.currentProfileId.value = null
+            appState.activeProfileIds.clear()
+            appState.statusText.value = "✅ Terminé"
+            appState.addLog("✅ Terminé (${handles.size} profils)")
+            onActiveSession(null, null)
+        }
     }
 
     fun togglePause() {
-        val c = currentController
-        if (c != null) {
-            val p = c.togglePause()
-            appState.isPaused.value = p
-        } else if (appState.isRunning.value) {
-            appState.isPaused.value = !appState.isPaused.value
-        }
+        val newPaused = !appState.isPaused.value
+        appState.isPaused.value = newPaused
+        activeHandles.values.forEach { it.controller.setPaused(newPaused) }
+        manualController?.setPaused(newPaused)
+        appState.statusText.value = if (newPaused) "⏸ Pause globale" else "▶ Reprise"
     }
 
     fun stopAll() {
@@ -144,81 +304,26 @@ class BatchAutomationManager(
         appState.batchTotal.value = 0
         batchJob?.cancel()
         batchJob = null
-        currentController?.stop()
-        currentController = null
-        closeCurrent()
+        closeAllActive()
         appState.currentProfileId.value = null
         appState.statusText.value = "⏹ Arrêté"
         appState.addLog("⏹ Automatisation arrêtée")
         onActiveSession(null, null)
     }
 
-    fun runBatchSequential() {
-        val enabled = appState.profiles.filter { it.enabled }
-        if (enabled.isEmpty()) {
-            appState.addLog("⚠️ Aucun profil activé")
-            return
+    private fun closeAllActive() {
+        activeHandles.values.forEach { h ->
+            h.controller.stop()
+            try { h.session.close() } catch (_: Exception) {}
         }
-        batchJob?.cancel()
-        batchJob = scope.launch {
-            appState.isRunning.value = true
-            appState.isPaused.value = false
-            appState.batchMode.value = true
-            appState.batchTotal.value = enabled.size
-            appState.batchIndex.value = 0
-            closeCurrent()
-
-            for ((index, profile) in enabled.withIndex()) {
-                if (!appState.isRunning.value) break
-                appState.batchIndex.value = index + 1
-                appState.addLog("🚀 Batch ${index + 1}/${enabled.size} : ${profile.name}")
-                runOneProfileSequential(profile, isBatch = true)
-                if (!appState.isRunning.value) break
-                if (index < enabled.lastIndex) {
-                    val d = appState.delayBetweenProfilesSec.value.coerceAtLeast(1)
-                    appState.statusText.value = "⏳ Pause entre profils (${d}s)..."
-                    delay(d * 1000L)
-                }
-            }
-
-            appState.batchMode.value = false
-            appState.isRunning.value = false
-            appState.isPaused.value = false
-            appState.currentProfileId.value = null
-            appState.statusText.value = "✅ Batch terminé"
-            appState.addLog("✅ Batch terminé")
-            onActiveSession(null, null)
-        }
+        activeHandles.clear()
+        manualController?.stop()
+        manualController = null
+        try { manualSession?.close() } catch (_: Exception) {}
+        manualSession = null
+        appState.activeProfileIds.clear()
     }
 
-    private suspend fun runOneProfileSequential(profile: SocialProfile, isBatch: Boolean) {
-        profileDone = CompletableDeferred()
-        closeCurrent()
-        appState.updateStats(profile.id) { it.copy(tasksDoneThisRun = 0) }
-
-        val session = createSession(profile)
-        currentSession = session
-        appState.currentProfileId.value = profile.id
-        appState.statusText.value = "Ouverture de ${profile.name}..."
-        onActiveSession(session, profile)
-        delay(1000)
-
-        lastUrl = "https://pr.social/tasks"
-        startControllerOnCurrentSession(profile)
-        session.loadUri(lastUrl)
-
-        val timeoutMs = if (isBatch) maxOf(180_000L, appState.tasksPerProfile.value * 90_000L) else Long.MAX_VALUE
-        if (timeoutMs < Long.MAX_VALUE) {
-            withTimeoutOrNull(timeoutMs) { profileDone?.await() }
-        } else {
-            profileDone?.await()
-        }
-        currentController?.stop()
-        currentController = null
-        closeCurrent()
-    }
-
-    // === SESSION RENFORCÉE : UA unique + protection maximale ===
     private fun createSession(profile: SocialProfile): GeckoSession {
         val ua = ProfileFingerprint.buildUserAgent(profile.id)
         val builder = GeckoSessionSettings.Builder()
@@ -226,7 +331,6 @@ class BatchAutomationManager(
             .usePrivateMode(false)
             .useTrackingProtection(true)
             .userAgentOverride(ua)
-        // Flag optionnels via réflexion pour ne jamais casser le build
         trySetBool(builder, listOf("suspendMediaWhenInactive", "setSuspendMediaWhenInactive"), true)
         trySetBool(builder, listOf("allowJavascript", "setAllowJavascript"), true)
         val settings = builder.build()
@@ -244,14 +348,6 @@ class BatchAutomationManager(
                 return
             } catch (_: Throwable) {}
         }
-    }
-
-    private fun closeCurrent() {
-        currentController?.stop()
-        currentController = null
-        val s = currentSession
-        currentSession = null
-        try { s?.close() } catch (e: Exception) { Log.e("SD-Batch", "close", e) }
     }
 
     private fun applyStatsJson(profileId: String, json: JSONObject) {

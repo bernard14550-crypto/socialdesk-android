@@ -1,97 +1,59 @@
 package com.socialdesk.android
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.font.FontWeight
+import kotlinx.coroutines.isActive
+import androidx.compose.material3.Text
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import org.mozilla.geckoview.GeckoRuntime
+import org.mozilla.geckoview.GeckoSession
+import org.mozilla.geckoview.GeckoView
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.remember
+
+import androidx.compose.material3.MaterialTheme
+
+import com.socialdesk.android.slot.ProfileLauncherScreen
+import com.socialdesk.android.slot.ProfileSessionManager
 
 import android.os.Bundle
 import android.util.Log
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.border
-import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.*
-import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
-import kotlinx.coroutines.withContext
-import org.mozilla.geckoview.GeckoRuntime
-import org.mozilla.geckoview.GeckoRuntimeSettings
-import org.mozilla.geckoview.GeckoSession
-import org.mozilla.geckoview.GeckoView
-
-private object GeckoRuntimeHolder {
-    @Volatile private var instance: GeckoRuntime? = null
-    @Volatile private var extensionInstalled: Boolean = false
-
-    fun get(context: android.content.Context): GeckoRuntime =
-        instance ?: synchronized(this) {
-            instance ?: run {
-                val builder = GeckoRuntimeSettings.Builder()
-                trySetBool(builder, listOf("fingerprintingProtection", "setFingerprintingProtection"), true)
-                trySetBool(builder, listOf("fingerprintingProtectionPrivateBrowsing", "setFingerprintingProtectionPrivateBrowsing"), true)
-                trySetBool(builder, listOf("remoteDebuggingEnabled", "setRemoteDebuggingEnabled"), false)
-                trySetBool(builder, listOf("consoleOutput", "setConsoleOutput"), false)
-                trySetBool(builder, listOf("aboutConfigEnabled", "setAboutConfigEnabled"), false)
-                trySetBool(builder, listOf("webFontsEnabled", "setWebFontsEnabled"), false)
-                trySetBool(builder, listOf("loginAutofillEnabled", "setLoginAutofillEnabled"), false)
-                trySetBool(builder, listOf("httpsOnly", "setHttpsOnly"), true)
-                trySetBool(builder, listOf("globalPrivacyControl", "setGlobalPrivacyControl"), true)
-
-                val settings = builder.build()
-                val cls = settings.javaClass
-                for (n in listOf("setFingerprintingProtection", "fingerprintingProtection")) {
-                    try { cls.getMethod(n, Boolean::class.javaPrimitiveType).invoke(settings, true); break } catch (_: Throwable) {}
-                }
-
-                GeckoRuntime.create(context.applicationContext, settings).also { instance = it }
-            }
-        }
-
-    private fun trySetBool(target: Any, names: List<String>, value: Boolean) {
-        for (n in names) {
-            try {
-                val m = target.javaClass.getMethod(n, Boolean::class.javaPrimitiveType)
-                m.invoke(target, value)
-                Log.d("SD-FP", "set $n = $value")
-                return
-            } catch (_: Throwable) {}
-        }
-    }
-
-    fun ensurePbnetExtension(context: android.content.Context, runtime: GeckoRuntime) {
-        if (extensionInstalled) return
-        synchronized(this) {
-            if (extensionInstalled) return
-            try {
-                runtime.webExtensionController.ensureBuiltIn(
-                    "resource://android/assets/extensions/pbnet/",
-                    "pbnet@socialdesk"
-                )
-                extensionInstalled = true
-                Log.d("SD-Ext", "pbnet extension installed")
-            } catch (e: Exception) {
-                Log.e("SD-Ext", "extension install failed", e)
-            }
-        }
-    }
-}
 
 class MainActivity : ComponentActivity() {
+
+    // === Multi-profils : gestionnaire de sessions ===
+    private lateinit var sessionManager: ProfileSessionManager
+    private lateinit var geckoRuntime: GeckoRuntime
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val runtime = GeckoRuntimeHolder.get(this)
-        GeckoRuntimeHolder.ensurePbnetExtension(this, runtime)
+        geckoRuntime = runtime
+        sessionManager = ProfileSessionManager(runtime)
+        GeckoRuntimeHolder.ensurePbnetExtension(runtime)
         setContent { SocialDeskBrowserApp() }
+    }
+
+    override fun onDestroy() {
+        super.onDestroy()
+        if (::sessionManager.isInitialized) {
+            sessionManager.closeAllSessions()
+        }
     }
 }
 
@@ -243,10 +205,10 @@ private fun ProfilesTab(
                         Spacer(Modifier.width(8.dp))
                         Text("Équipe Ninja · Automatisation", fontWeight = FontWeight.Bold, fontSize = 16.sp, color = NarutoOrange)
                     }
-                    Text("Mode séquentiel : un ninja à la fois, sessions isolées.", fontSize = 12.sp, color = TextSecondary)
+                    Text("Lancement progressif : tous en parallèle, démarrés 1 par 1.", fontSize = 12.sp, color = TextSecondary)
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = { manager.runBatchSequential() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) {
-                            Text("🍥 Batch 1 par 1")
+                        Button(onClick = { manager.runBatchPool() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)) {
+                            Text("🍥 Lancer tous les ninjas")
                         }
                         OutlinedButton(onClick = { manager.togglePause() }, enabled = appState.isRunning.value) {
                             Text(if (appState.isPaused.value) "▶" else "⏸")
@@ -264,10 +226,10 @@ private fun ProfilesTab(
                         }
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Text("Délai : ${appState.delayBetweenProfilesSec.value}s", fontSize = 13.sp)
+                        Text("Délai entre lancements : ${appState.staggerDelayMs.value / 1000}s", fontSize = 13.sp)
                         Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            OutlinedButton(onClick = { if (appState.delayBetweenProfilesSec.value > 5) appState.delayBetweenProfilesSec.value -= 5 }) { Text("-5s") }
-                            OutlinedButton(onClick = { if (appState.delayBetweenProfilesSec.value < 300) appState.delayBetweenProfilesSec.value += 5 }) { Text("+5s") }
+                            OutlinedButton(onClick = { if (appState.staggerDelayMs.value > 500L) appState.staggerDelayMs.value -= 500L }) { Text("-0.5s") }
+                            OutlinedButton(onClick = { if (appState.staggerDelayMs.value < 30000L) appState.staggerDelayMs.value += 500L }) { Text("+0.5s") }
                         }
                     }
                 }
@@ -526,4 +488,6 @@ private fun BrowserTab(
             }
         })
     }
+
+
 }

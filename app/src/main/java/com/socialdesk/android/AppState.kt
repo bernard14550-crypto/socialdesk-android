@@ -37,6 +37,7 @@ class AppState(private val context: Context) {
     val stats = mutableStateListOf<ProfileStats>()
 
     val currentProfileId = mutableStateOf<String?>(null)
+    val activeProfileIds = mutableStateListOf<String>()
     val isRunning = mutableStateOf(false)
     val isPaused = mutableStateOf(false)
     val batchMode = mutableStateOf(false)
@@ -45,6 +46,8 @@ class AppState(private val context: Context) {
     val statusText = mutableStateOf("Prêt")
     val tasksPerProfile = mutableStateOf(5)
     val delayBetweenProfilesSec = mutableStateOf(15)
+    val poolSize = mutableStateOf(1)
+    val staggerDelayMs = mutableStateOf(2000L)
     val logs = mutableStateListOf<String>()
 
     val globalBalance: Double get() = stats.sumOf { it.balance }
@@ -75,7 +78,6 @@ class AppState(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        // Migration anciens profils si présents
         if (profiles.isEmpty()) {
             val oldPrefs = context.getSharedPreferences("socialdesk_profiles", Context.MODE_PRIVATE)
             val oldIds = oldPrefs.getStringSet("profile_ids", emptySet()).orEmpty()
@@ -85,14 +87,12 @@ class AppState(private val context: Context) {
             }
         }
 
-        // Créer 10 profils par défaut si vide
         if (profiles.isEmpty()) {
             for (i in 1..10) {
                 val id = "sd_profil_$i"
                 profiles.add(SocialProfile(id, "Profil %02d".format(i), true))
             }
         } else if (profiles.size < 10) {
-            // Compléter jusqu'à 10 profils
             val existingIds = profiles.map { it.id }.toSet()
             var idx = 1
             while (profiles.size < 10) {
@@ -131,6 +131,8 @@ class AppState(private val context: Context) {
         }
 
         for (p in profiles) ensureStats(p.id)
+        poolSize.value = prefs.getInt("pool_size", 1).coerceAtLeast(1)
+        staggerDelayMs.value = prefs.getLong("stagger_delay_ms", 2000L)
         save()
     }
 
@@ -183,6 +185,7 @@ class AppState(private val context: Context) {
         profiles.removeAll { it.id == id }
         stats.removeAll { it.profileId == id }
         if (currentProfileId.value == id) currentProfileId.value = null
+        activeProfileIds.remove(id)
         save()
     }
 
@@ -224,6 +227,8 @@ class AppState(private val context: Context) {
             prefs.edit()
                 .putString("profiles_json", pArr.toString())
                 .putString("stats_json", sArr.toString())
+                .putInt("pool_size", poolSize.value)
+                .putLong("stagger_delay_ms", staggerDelayMs.value)
                 .apply()
         } catch (_: Exception) {}
     }

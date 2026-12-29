@@ -108,6 +108,12 @@ class AutomationController(
 
     fun isPausedNow(): Boolean = paused
 
+    fun setPaused(paused: Boolean) {
+        if (this.paused != paused) {
+            togglePause()
+        }
+    }
+
     fun stop() {
         running = false
         paused = false
