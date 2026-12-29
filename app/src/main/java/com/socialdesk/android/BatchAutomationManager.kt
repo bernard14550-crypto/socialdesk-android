@@ -325,30 +325,31 @@ class BatchAutomationManager(
     }
 
     private suspend fun runOneProfileSequential(profile: SocialProfile, isBatch: Boolean) {
-        profileDone = CompletableDeferred()
-        closeCurrent()
+        closeAllActive()
         appState.updateStats(profile.id) { it.copy(tasksDoneThisRun = 0) }
 
-        val session = createSession(profile)
-        currentSession = session
+        val handle = launchHandle(profile, autoStart = true)
+        displayProfileId = profile.id
         appState.currentProfileId.value = profile.id
-        appState.statusText.value = "Ouverture de ${profile.name}..."
-        onActiveSession(session, profile)
-        delay(1000)
-
-        lastUrl = "https://pr.social/tasks"
-        startControllerOnCurrentSession(profile)
-        session.loadUri(lastUrl)
+        onActiveSession(handle.session, profile)
 
         val timeoutMs = if (isBatch) maxOf(180_000L, appState.tasksPerProfile.value * 90_000L) else Long.MAX_VALUE
-        if (timeoutMs < Long.MAX_VALUE) {
-            withTimeoutOrNull(timeoutMs) { profileDone?.await() }
-        } else {
-            profileDone?.await()
+        try {
+            if (isBatch) {
+                withTimeoutOrNull(timeoutMs) { handle.done.await() }
+            } else {
+                handle.done.await()
+            }
+        } finally {
+            handle.controller.stop()
+            try { handle.session.close() } catch (_: Exception) {}
+            activeHandles.remove(profile.id)
+            appState.activeProfileIds.remove(profile.id)
+            if (displayProfileId == profile.id) {
+                displayProfileId = null
+                onActiveSession(null, null)
+            }
         }
-        currentController?.stop()
-        currentController = null
-        closeCurrent()
     }
 
     // Chaque profil conserve son contexte GeckoView persistant et séparé.
