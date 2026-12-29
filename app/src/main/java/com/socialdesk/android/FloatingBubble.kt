@@ -1,6 +1,7 @@
 package com.socialdesk.android
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -21,6 +22,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.roundToInt
 
+private val FB_GlassBg = Color(0xFF0F1419).copy(alpha = 0.92f)
+private val FB_GlassBorder = Color(0xFF2A3540)
+private val FB_NeonGreen = Color(0xFF00E68A)
+private val FB_NeonCyan = Color(0xFF4DF0FF)
+private val FB_Gold = Color(0xFFFFC857)
+private val FB_Red = Color(0xFFE63946)
+
 @Composable
 fun AutomationFloatingBubble(
     appState: AppState,
@@ -31,25 +39,23 @@ fun AutomationFloatingBubble(
 ) {
     var expanded by remember { mutableStateOf(false) }
     var offset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset(0f, 0f)) }
+    var selectedTab by remember { mutableStateOf(0) }
 
-    val profileName = appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }?.name ?: "Équipe Ninja"
     val isRunning = appState.isRunning.value
     val isPaused = appState.isPaused.value
+    val completed = appState.globalValidated
+    val total = 45
 
     Box(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }) {
         if (!expanded) {
             Box(
                 modifier = Modifier
-                    .size(78.dp)
+                    .size(72.dp)
                     .clip(CircleShape)
                     .background(
-                        when {
-                            isPaused -> AkatsukiGradient
-                            isRunning -> ChakraGradient
-                            else -> KonohaGradient
-                        }
+                        Brush.radialGradient(listOf(Color(0xFF1A232E).copy(alpha = 0.95f), Color(0xFF0A0E12).copy(alpha = 0.95f)))
                     )
-                    .border(2.dp, Color.White.copy(alpha = 0.75f), CircleShape)
+                    .border(width = 2.dp, brush = Brush.linearGradient(listOf(FB_NeonCyan, FB_NeonGreen)), shape = CircleShape)
                     .clickable { expanded = true }
                     .pointerInput(Unit) {
                         detectDragGestures { change, dragAmount ->
@@ -60,93 +66,86 @@ fun AutomationFloatingBubble(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text(
-                        text = if (isPaused) "⏸" else if (isRunning) "⚡" else "🍥",
-                        color = Color.White,
-                        fontSize = 20.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                    Text(
-                        text = "$" + "%.2f".format(appState.globalBalance),
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
+                    Text("$completed", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                    Text("/$total", color = Color.White.copy(alpha = 0.7f), fontSize = 11.sp)
                 }
             }
         } else {
-            Card(
-                modifier = Modifier
-                    .width(280.dp)
-                    .pointerInput(Unit) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            offset += dragAmount
-                        }
-                    },
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = NightSurface),
-                elevation = CardDefaults.cardElevation(12.dp)
+            Surface(
+                modifier = Modifier.width(320.dp).pointerInput(Unit) {
+                    detectDragGestures { change, dragAmount ->
+                        change.consume()
+                        offset += dragAmount
+                    }
+                },
+                shape = RoundedCornerShape(26.dp),
+                color = FB_GlassBg,
+                border = BorderStroke(1.dp, FB_GlassBorder),
+                shadowElevation = 16.dp
             ) {
-                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
+                        Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            PulsingChakra(size = 26, color = if (isPaused) AkatsukiRed else if (isRunning) ChakraBlue else NarutoOrange)
-                            Spacer(Modifier.width(8.dp))
-                            Column {
-                                Text(profileName, color = TextPrimary, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                Text(appState.statusText.value.take(28), color = TextSecondary, fontSize = 10.sp)
+                            Text("En veille", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Spacer(Modifier.width(10.dp))
+                            Surface(
+                                shape = RoundedCornerShape(50),
+                                color = Color(0xFF102028),
+                                border = BorderStroke(1.dp, FB_NeonCyan.copy(alpha = 0.5f))
+                            ) {
+                                Text("$completed/$total",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                                    color = FB_NeonCyan, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                             }
                         }
-                        Text("▾", color = Color.White, fontSize = 22.sp, modifier = Modifier.clickable { expanded = false })
+                        Text("✕",
+                            modifier = Modifier.clickable { expanded = false }.padding(4.dp),
+                            color = TextSecondary, fontSize = 16.sp)
                     }
 
-                    if (appState.batchMode.value) {
-                        Text(
-                            "🍥 Batch ${appState.batchIndex.value}/${appState.batchTotal.value}",
-                            color = NarutoOrange,
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
+                    Text("Instagram", color = FB_NeonGreen, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatBox("Payé", "%.2f".format(appState.globalBalance), FB_NeonCyan, Modifier.weight(1f))
+                        StatBox("Payées", appState.globalValidated.toString(), FB_NeonCyan, Modifier.weight(1f))
+                    }
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        StatBox("Vérif.", appState.globalVerifying.toString(), FB_Gold, Modifier.weight(1f))
+                        StatBox("Rejetées", appState.globalRejected.toString(), FB_Red, Modifier.weight(1f))
+                    }
+
+                    Button(
+                        onClick = { if (isRunning && !isPaused) onTogglePause() else onPlay() },
+                        modifier = Modifier.fillMaxWidth().height(52.dp),
+                        shape = RoundedCornerShape(16.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = FB_NeonGreen, contentColor = Color(0xFF001A0F))
+                    ) {
+                        Text("▶", fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Spacer(Modifier.width(8.dp))
+                        Text("Lancer PR SRY", fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TabChip("PR.SOCIAL", selectedTab == 0, { selectedTab = 0 }, Modifier.weight(1f))
+                        TabChip("Instagram", selectedTab == 1, { selectedTab = 1 }, Modifier.weight(1f))
                     }
 
                     Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween
+                        Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceEvenly,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        StatMini("Solde", "$" + "%.2f".format(appState.globalBalance), ChakraGreen)
-                        StatMini("Validées", appState.globalValidated.toString(), ChakraBlue)
-                        StatMini("En cours", appState.globalVerifying.toString(), ChakraYellow)
+                        Text("<>", color = TextSecondary, fontSize = 14.sp)
+                        Text("▢", color = TextSecondary, fontSize = 14.sp)
+                        Text("👁", color = TextSecondary, fontSize = 14.sp)
+                        Text("⏹",
+                            modifier = Modifier.clickable { onStop() },
+                            color = FB_Red, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     }
-
-                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Button(
-                            onClick = { if (isRunning && !isPaused) onTogglePause() else onPlay() },
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = NarutoOrange)
-                        ) { Text(if (isRunning && !isPaused) "⏸" else "▶", fontSize = 16.sp) }
-                        OutlinedButton(
-                            onClick = onTogglePause,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) { Text("⏸", fontSize = 16.sp) }
-                        OutlinedButton(
-                            onClick = onStop,
-                            modifier = Modifier.weight(1f),
-                            contentPadding = PaddingValues(vertical = 6.dp)
-                        ) { Text("⏹", fontSize = 16.sp) }
-                    }
-
-                    OutlinedButton(
-                        onClick = onOpenDashboard,
-                        modifier = Modifier.fillMaxWidth(),
-                        contentPadding = PaddingValues(vertical = 4.dp)
-                    ) { Text("📊 Parchemin", fontSize = 12.sp) }
                 }
             }
         }
@@ -154,9 +153,32 @@ fun AutomationFloatingBubble(
 }
 
 @Composable
-private fun StatMini(label: String, value: String, color: Color) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(text = value, color = color, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(text = label, color = TextSecondary, fontSize = 10.sp)
+private fun StatBox(label: String, value: String, color: Color, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        color = Color(0xFF141C24).copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, FB_GlassBorder.copy(alpha = 0.7f))
+    ) {
+        Column(Modifier.padding(10.dp)) {
+            Text(label, color = TextSecondary, fontSize = 10.sp)
+            Spacer(Modifier.height(4.dp))
+            Text(value, color = color, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun TabChip(text: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Surface(
+        modifier = modifier.clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) Color(0xFF1A3A55) else Color(0xFF141C24).copy(alpha = 0.7f),
+        border = BorderStroke(1.dp, if (selected) FB_NeonCyan else FB_GlassBorder)
+    ) {
+        Box(Modifier.padding(vertical = 10.dp), contentAlignment = Alignment.Center) {
+            Text(text, color = if (selected) FB_NeonCyan else TextSecondary,
+                fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        }
     }
 }
