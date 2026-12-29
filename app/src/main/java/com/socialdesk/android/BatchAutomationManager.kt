@@ -41,16 +41,16 @@ class BatchAutomationManager(
     private var displayProfileId: String? = null
 
     fun openProfileForManualBrowse(profile: SocialProfile) {
-        batchJob?.cancel()
-        batchJob = null
         scope.launch {
-            appState.isRunning.value = false
-            appState.isPaused.value = false
-            appState.batchMode.value = false
-            closeAllActive()
+            if (!appState.isRunning.value) {
+                appState.isPaused.value = false
+                appState.batchMode.value = false
+            }
             val session = createSession(profile)
             manualSession = session
-            appState.activeProfileIds.add(profile.id)
+            if (!appState.activeProfileIds.contains(profile.id)) {
+                appState.activeProfileIds.add(profile.id)
+            }
             appState.currentProfileId.value = profile.id
             appState.statusText.value = "Connecte-toi puis appuie sur ▶"
             onActiveSession(session, profile)
@@ -61,15 +61,13 @@ class BatchAutomationManager(
     }
 
     fun startSingleProfileAutomation(profile: SocialProfile) {
-        batchJob?.cancel()
-        batchJob = scope.launch {
+        scope.launch {
             appState.isRunning.value = true
             appState.isPaused.value = false
-            appState.batchMode.value = false
-            appState.batchTotal.value = 1
-            appState.batchIndex.value = 1
-            closeAllActive()
-
+            if (!appState.batchMode.value) {
+                appState.batchTotal.value = appState.activeProfileIds.size + 1
+                appState.batchIndex.value = 0
+            }
             val handle = launchHandle(profile, autoStart = true)
             displayProfileId = profile.id
             onActiveSession(handle.session, profile)
@@ -81,10 +79,12 @@ class BatchAutomationManager(
             activeHandles.remove(profile.id)
             appState.activeProfileIds.remove(profile.id)
 
-            appState.isRunning.value = false
-            appState.isPaused.value = false
-            appState.currentProfileId.value = null
-            onActiveSession(null, null)
+            if (activeHandles.isEmpty()) {
+                appState.isRunning.value = false
+                appState.isPaused.value = false
+                appState.currentProfileId.value = null
+                onActiveSession(null, null)
+            }
         }
     }
 

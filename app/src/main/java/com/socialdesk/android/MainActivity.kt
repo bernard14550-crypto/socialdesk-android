@@ -151,15 +151,25 @@ private fun SocialDeskBrowserApp() {
                 }
             }
 
-            if (appState.isRunning.value || appState.currentProfileId.value != null) {
-                Box(Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp)) {
-                    AutomationFloatingBubble(
-                        appState = appState,
-                        onPlay = { manager.startOrResumeCurrent() },
-                        onTogglePause = { manager.togglePause() },
-                        onStop = { manager.stopAll() },
-                        onOpenDashboard = { selectedTab = 1 }
-                    )
+            val activeIds = appState.activeProfileIds.toList()
+            if (activeIds.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 84.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalAlignment = Alignment.End
+                ) {
+                    activeIds.forEach { pid ->
+                        key(pid) {
+                            AutomationFloatingBubble(
+                                appState = appState,
+                                profileId = pid,
+                                onPlay = { manager.startOrResumeCurrent() },
+                                onTogglePause = { manager.togglePause() },
+                                onStop = { manager.stopAll() },
+                                onOpenDashboard = { selectedTab = 1 }
+                            )
+                        }
+                    }
                 }
             }
         }

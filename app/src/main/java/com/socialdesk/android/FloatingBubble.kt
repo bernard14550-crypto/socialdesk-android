@@ -1,7 +1,7 @@
 package com.socialdesk.android
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -32,6 +32,7 @@ private val FB_Red = Color(0xFFE63946)
 @Composable
 fun AutomationFloatingBubble(
     appState: AppState,
+    profileId: String? = null,
     onPlay: () -> Unit,
     onTogglePause: () -> Unit,
     onStop: () -> Unit,
@@ -43,8 +44,18 @@ fun AutomationFloatingBubble(
 
     val isRunning = appState.isRunning.value
     val isPaused = appState.isPaused.value
-    val completed = appState.globalValidated
+
+    val stats = if (profileId != null) appState.stats.firstOrNull { it.profileId == profileId } else null
+    val completed = stats?.validated ?: appState.globalValidated
     val total = 45
+    val balance = stats?.balance ?: appState.globalBalance
+    val validating = stats?.verifying ?: appState.globalVerifying
+    val rejected = stats?.rejected ?: appState.globalRejected
+    val profileName = if (profileId != null) {
+        appState.profiles.firstOrNull { it.id == profileId }?.name ?: "Profil"
+    } else {
+        appState.profiles.firstOrNull { it.id == appState.currentProfileId.value }?.name ?: "Équipe Ninja"
+    }
 
     Box(modifier = Modifier.offset { IntOffset(offset.x.roundToInt(), offset.y.roundToInt()) }) {
         if (!expanded) {
@@ -90,7 +101,7 @@ fun AutomationFloatingBubble(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("En veille", color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                            Text(profileName, color = TextPrimary, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
                             Spacer(Modifier.width(10.dp))
                             Surface(
                                 shape = RoundedCornerShape(50),
@@ -110,12 +121,12 @@ fun AutomationFloatingBubble(
                     Text("Instagram", color = FB_NeonGreen, fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatBox("Payé", "%.2f".format(appState.globalBalance), FB_NeonCyan, Modifier.weight(1f))
-                        StatBox("Payées", appState.globalValidated.toString(), FB_NeonCyan, Modifier.weight(1f))
+                        StatBox("Payé", "%.2f".format(balance), FB_NeonCyan, Modifier.weight(1f))
+                        StatBox("Payées", completed.toString(), FB_NeonCyan, Modifier.weight(1f))
                     }
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        StatBox("Vérif.", appState.globalVerifying.toString(), FB_Gold, Modifier.weight(1f))
-                        StatBox("Rejetées", appState.globalRejected.toString(), FB_Red, Modifier.weight(1f))
+                        StatBox("Vérif.", validating.toString(), FB_Gold, Modifier.weight(1f))
+                        StatBox("Rejetées", rejected.toString(), FB_Red, Modifier.weight(1f))
                     }
 
                     Button(
