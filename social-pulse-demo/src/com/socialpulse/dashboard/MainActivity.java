@@ -96,13 +96,16 @@ public class MainActivity extends Activity {
         final Paint p = new Paint(3);
         final ArrayList<Hit> hits = new ArrayList<>();
         final int bg = 0xff100e18, panel = 0xff201b2b, muted = 0xffa8a0b5, white = 0xfff7f2fa;
-        float scale = 1, height, scroll, downY, downX, startScroll, content;
+        float scale = 1, height, scroll, downY, downX, startScroll, content, homeScale=1;
         boolean dragging;
         class Hit { RectF rect; Runnable action; Hit(RectF r, Runnable a) { rect=r; action=a; } }
         Dashboard() { super(MainActivity.this); setContentDescription("Social Pulse, tableau de bord de démonstration"); }
         int red() { return violet ? 0xffb05cff : 0xffff416b; }
         int purple() { return violet ? 0xffe27aff : 0xffb55aff; }
-        void paint(int color) { p.reset(); p.setAntiAlias(true); p.setColor(color); }
+        void paint(int color) {
+            p.reset(); p.setAntiAlias(true); p.setColor(color);
+            p.setTextAlign(Paint.Align.LEFT);
+        }
         void rect(float x,float y,float w,float h,float r,int color) {
             paint(color); canvas.drawRoundRect(x,y,x+w,y+h,r,r,p);
         }
@@ -123,8 +126,45 @@ public class MainActivity extends Activity {
             canvas.drawRoundRect(x,y,x+w,y+h,r,r,p); p.setShader(null);
         }
         void card(float x,float y,float w,float h) {
-            gradient(x,y,w,h,12,0xff71334e,0xff413057);
-            rect(x+1,y+1,w-2,h-2,11,panel);
+            paint(red()); p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(5); p.setAlpha(23);
+            canvas.drawRoundRect(x,y,x+w,y+h,13,13,p);
+            paint(white); p.setShader(new LinearGradient(x,y,x+w,y+h,
+                new int[]{0xff743344,0xffe44268,0xff713c83,0xff58334c},
+                new float[]{0f,.32f,.72f,1f},Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(x,y,x+w,y+h,12,12,p);
+            paint(white); p.setShader(new LinearGradient(x,y,x+w*.65f,y+h,
+                0xff291d2c,0xff181722,Shader.TileMode.CLAMP));
+            canvas.drawRoundRect(x+1.2f,y+1.2f,x+w-1.2f,y+h-1.2f,11,11,p);
+        }
+        void glowLine(Path path, int color, float width) {
+            for (int i=3;i>=0;i--) {
+                paint(color); p.setStyle(Paint.Style.STROKE);
+                p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeJoin(Paint.Join.ROUND);
+                p.setStrokeWidth(width*(1+i*1.65f)); p.setAlpha(i==0?155:12+7*(3-i));
+                canvas.drawPath(path,p);
+            }
+        }
+        void trails(float x,float y,float span,float amplitude) {
+            for (int side : new int[]{-1,1}) {
+                for (int k=0;k<3;k++) {
+                    Path q=new Path(); q.moveTo(x+side*12,y+k*3);
+                    q.cubicTo(x+side*span*.32f,y-amplitude*(.8f+k*.18f),
+                        x+side*span*.49f,y+amplitude*(.7f-k*.2f),
+                        x+side*span*.69f,y-amplitude*.14f);
+                    q.cubicTo(x+side*span*.82f,y-amplitude*.68f,
+                        x+side*span*.91f,y+amplitude*.35f,x+side*span,y-amplitude*.27f);
+                    glowLine(q,k==1?purple():red(),k==0?1.6f:.7f);
+                }
+            }
+        }
+        void sparks(float x,float y,float w,float h,int count) {
+            for(int i=0;i<count;i++) {
+                float px=x+((i*73+19)%101)/101f*w;
+                float py=y+((i*47+31)%97)/97f*h;
+                paint(i%3==0?purple():red()); p.setAlpha(45+(i*23)%115);
+                canvas.drawCircle(px,py,i%4==0?1.4f:.65f,p);
+            }
         }
         void hit(float x,float y,float w,float h,Runnable action) { hits.add(new Hit(new RectF(x,y,x+w,y+h),action)); }
         void icon(int type,float x,float y,int color) {
@@ -151,14 +191,23 @@ public class MainActivity extends Activity {
             }
         }
         void crest(float x,float y) {
+            trails(x,y+4,116,15);
             for (int side : new int[]{-1,1}) {
                 for (int i=0;i<4;i++) {
                     float d=i*8;
                     Path q=new Path(); q.moveTo(x+side*(15+d*.4f),y+13-d*.15f);
-                    q.cubicTo(x+side*(36+d*.5f),y+7-d*.5f,x+side*(27+d*.7f),y-8-d*.5f,x+side*(35+d*.8f),y-19-d*.3f);
-                    q.cubicTo(x+side*(43+d*.7f),y-5-d*.2f,x+side*(37+d*.5f),y+12,x+side*15,y+19); q.close();
-                    paint(i%2==0 ? purple() : red()); p.setAlpha(175-i*20); canvas.drawPath(q,p);
+                    q.cubicTo(x+side*(36+d*.5f),y+7-d*.5f,x+side*(20+d*.7f),y-8-d*.5f,x+side*(30+d*.8f),y-24-d*.3f);
+                    q.cubicTo(x+side*(29+d*.8f),y-12-d*.3f,x+side*(46+d*.7f),y-9-d*.2f,x+side*(37+d*.5f),y+7);
+                    q.cubicTo(x+side*32,y+14,x+side*22,y+18,x+side*15,y+19); q.close();
+                    paint(i%2==0 ? purple() : red());
+                    p.setShader(new LinearGradient(x,y-30,x+side*50,y+18,
+                        i%2==0?0xffd58aff:0xffff5c83,0xff57224f,Shader.TileMode.CLAMP));
+                    p.setAlpha(235-i*16); canvas.drawPath(q,p);
+                    glowLine(q,i%2==0?purple():red(),.55f);
                 }
+            }
+            for(int r=26;r>=19;r-=2) {
+                paint(red()); p.setAlpha(12); canvas.drawCircle(x,y,r,p);
             }
             paint(red()); canvas.drawCircle(x,y,17,p);
             paint(0xfff5d9e6); canvas.drawArc(x-15,y-15,x+15,y+15,0,180,true,p);
@@ -171,14 +220,20 @@ public class MainActivity extends Activity {
             text(sub,x+39,y+57,10,purple(),false);
         }
         void button(float x,float y,float w,String label,int color,Runnable action) {
-            gradient(x,y,w,36,9,color,0xff382238);
-            rect(x+1,y+1,w-2,34,8,0xff291c30);
+            if(label.contains("Démarrer")) {
+                paint(red()); p.setAlpha(45); canvas.drawRoundRect(x-2,y-2,x+w+2,y+38,11,11,p);
+                gradient(x,y,w,36,9,red(),purple());
+            } else {
+                gradient(x,y,w,36,9,color,0xff382238);
+                rect(x+1,y+1,w-2,34,8,0xff291c30);
+            }
             center(label,x+w/2,y+23,12,white,true); hit(x,y,w,36,action);
         }
         void home() {
             crest(188,37);
-            text("SOCIAL PULSE",20,99,25,white,true);
-            text("CENTRE DE CONTRÔLE  /  V1.0",21,118,11,purple(),true);
+            text("SOCIAL PULSE / DASHBOARD",20,99,20,white,true);
+            text("CENTRE DE CONTRÔLE  /  V1.1",21,118,11,purple(),true);
+            icon(6,348,102,red());
             rect(20,130,139,26,8,0xff292336);
             paint(0xff55d8aa); canvas.drawCircle(32,143,3.5f,p);
             text("Mode local · démo",41,147,11,white,false);
@@ -187,19 +242,31 @@ public class MainActivity extends Activity {
             String[] a=accounts.isEmpty() ? new String[0] : accounts.split(", ");
             for (int i=0;i<Math.min(a.length,7);i++) {
                 float x=44+i*43;
+                paint(i%2==0 ? red() : purple()); p.setAlpha(55); canvas.drawCircle(x,215,17,p);
                 paint(i%2==0 ? red() : purple()); canvas.drawCircle(x,215,14,p);
                 paint(0xff30243a); canvas.drawCircle(x,215,12,p);
                 center(a[i].isEmpty() ? "?" : a[i].substring(0,1).toUpperCase(Locale.getDefault()),x,219,12,white,true);
+                paint(0xff50d9aa); canvas.drawCircle(x+10,225,3,p);
             }
             hit(20,170,350,72,() -> go(3));
             card(20,254,350,220);
+            canvas.save(); canvas.clipRect(22,295,368,443);
+            trails(195,368,157,28); sparks(31,298,327,143,27);
+            canvas.restore();
             text("SESSION DE DÉMONSTRATION",33,275,12,white,true);
             text(running ? (paused ? "EN PAUSE" : "EN COURS") : "PRÊTE",33,291,10,purple(),true);
             float cx=195, cy=369, r=62;
+            for(int k=5;k>=1;k--) {
+                paint(k%2==0?purple():red()); p.setStyle(Paint.Style.STROKE);
+                p.setStrokeWidth(9+k*3); p.setAlpha(10+k*2);
+                canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360f*Math.min(progress,45)/45f,false,p);
+            }
             paint(0xff42304e); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(9); canvas.drawCircle(cx,cy,r,p);
             paint(white); p.setStyle(Paint.Style.STROKE); p.setStrokeCap(Paint.Cap.ROUND); p.setStrokeWidth(9);
             p.setShader(new SweepGradient(cx,cy,new int[]{purple(),red(),purple()},null));
             canvas.drawArc(cx-r,cy-r,cx+r,cy+r,-90,360f*Math.min(progress,45)/45f,false,p); p.setShader(null);
+            paint(0xffffb5ef); p.setStyle(Paint.Style.STROKE); p.setStrokeWidth(1.4f); p.setAlpha(145);
+            canvas.drawArc(cx-r-2,cy-r-2,cx+r+2,cy+r+2,-90,360f*Math.min(progress,45)/45f,false,p);
             center(progress+" / 45",cx,cy-1,27,purple(),true);
             center("ÉTAPES",cx,cy+18,11,muted,true);
             center("Progression locale",cx,cy+34,10,muted,false);
@@ -263,11 +330,17 @@ public class MainActivity extends Activity {
         }
         @Override protected void onDraw(Canvas c) {
             canvas=c; scale=getWidth()/390f; height=getHeight()/scale;
+            if(scale<=0) return;
+            homeScale=Math.max(.88f,Math.min(1f,(height-62)/820f));
             c.drawColor(bg); c.save(); c.scale(scale,scale);
             paint(white); p.setShader(new RadialGradient(345,100,250,0x304b1c50,0x00100e18,Shader.TileMode.CLAMP));
             c.drawRect(0,0,390,height,p); p.setShader(null);
+            paint(white); p.setShader(new RadialGradient(4,height*.55f,170,0x40541635,0x00100e18,Shader.TileMode.CLAMP));
+            c.drawRect(0,0,390,height,p); p.setShader(null);
             hits.clear(); c.save(); c.clipRect(0,0,390,height-62); c.translate(0,-scroll);
-            if(page==0) home(); else section();
+            if(page==0) {
+                c.scale(1,homeScale); home(); content=820*homeScale;
+            } else section();
             c.restore();
             scroll=Math.max(0,Math.min(scroll,Math.max(0,content-(height-62))));
             rect(0,height-62,390,62,0,0xff1a1623); line(0,height-62,390,height-62,0xff433047,1);
@@ -291,7 +364,7 @@ public class MainActivity extends Activity {
             }
             if(e.getAction()==MotionEvent.ACTION_UP && !dragging) {
                 if(y>=height-62) { go(Math.max(0,Math.min(4,(int)(x/78)))); return true; }
-                float localY=y+scroll;
+                float localY=page==0?(y+scroll)/homeScale:y+scroll;
                 for(Hit h : new ArrayList<>(hits)) if(h.rect.contains(x,localY)) { h.action.run(); invalidate(); return true; }
             }
             return true;
