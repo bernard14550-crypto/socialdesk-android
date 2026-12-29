@@ -2,21 +2,17 @@
   "manifest_version": 2,
   "name": "pbnet",
   "version": "1.1",
-  "description": "Reseau hook + fingerprinting noise SocialDesk",
+  "description": "Hooks SocialDesk limités aux sites nécessaires",
   "content_scripts": [
-    {
-      "matches": ["<all_urls>"],
-      "js": ["fpnoise.js"],
-      "run_at": "document_start",
-      "all_frames": true
-    },
     {
       "matches": [
         "*://pr.social/*",
         "*://*.pr.social/*",
         "*://*.instagram.com/*"
       ],
-      "js": ["content_hook.js"],
+      "js": [
+        "content_hook.js"
+      ],
       "run_at": "document_start",
       "all_frames": true
     }

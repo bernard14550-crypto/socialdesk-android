@@ -61,6 +61,7 @@ class AppState(private val context: Context) {
     }
 
     private fun load() {
+        val hasSavedProfiles = prefs.contains("profiles_json")
         val profilesJson = prefs.getString("profiles_json", null)
         if (!profilesJson.isNullOrEmpty()) {
             try {
@@ -78,7 +79,8 @@ class AppState(private val context: Context) {
             } catch (_: Exception) {}
         }
 
-        if (profiles.isEmpty()) {
+        // Migration anciens profils si présents
+        if (profiles.isEmpty() && !hasSavedProfiles) {
             val oldPrefs = context.getSharedPreferences("socialdesk_profiles", Context.MODE_PRIVATE)
             val oldIds = oldPrefs.getStringSet("profile_ids", emptySet()).orEmpty()
             for (id in oldIds) {
@@ -87,20 +89,11 @@ class AppState(private val context: Context) {
             }
         }
 
-        if (profiles.isEmpty()) {
+        // Initialisation unique : ne jamais recréer les profils supprimés.
+        if (profiles.isEmpty() && !hasSavedProfiles) {
             for (i in 1..10) {
-                val id = "sd_profil_$i"
+                val id = "sd_" + java.util.UUID.randomUUID().toString()
                 profiles.add(SocialProfile(id, "Profil %02d".format(i), true))
-            }
-        } else if (profiles.size < 10) {
-            val existingIds = profiles.map { it.id }.toSet()
-            var idx = 1
-            while (profiles.size < 10) {
-                val id = "sd_profil_$idx"
-                if (id !in existingIds) {
-                    profiles.add(SocialProfile(id, "Profil %02d".format(idx), true))
-                }
-                idx++
             }
         }
 
